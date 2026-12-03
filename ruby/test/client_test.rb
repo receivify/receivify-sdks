@@ -70,6 +70,16 @@ class ClientRequestBuildingTest < Minitest::Test
     assert_nil transport.last_request.header("Idempotency-Key")
   end
 
+  def test_get_account_reads_the_overview_with_the_key
+    client, transport, = make_client([json_response({ "plan" => "free", "webhooks" => { "healthy" => true } })])
+    account = client.get_account
+    assert_equal "free", account["plan"]
+    req = transport.last_request
+    assert_equal "GET", req.method.to_s.upcase
+    assert req.url.end_with?("/api/v1/account"), req.url
+    assert req.header("Authorization").to_s.start_with?("Bearer ")
+  end
+
   def test_query_params_skip_nil_and_encode_booleans
     client, transport, = make_client([list_response([])])
     client.list_payment_links(limit: 25, cursor: nil, active: true)

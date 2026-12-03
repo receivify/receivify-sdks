@@ -291,7 +291,7 @@ default:
 
 - Branch on `Code` or the sentinels. Never branch on `Detail`; its wording can change.
 - A code added after this SDK version still comes back as an `*APIError` with `Code` set. It just won't match any sentinel.
-- There is one sentinel per code: `ErrBadRequest`, `ErrBadTicker`, `ErrBadDestination`, `ErrAssetUnavailable`, `ErrAmountTooLow`, `ErrSuspended`, `ErrLimitExceeded`, `ErrInvalidCode`, `ErrNoSetup`, `ErrNotEnabled`, `ErrNoTarget`, `ErrInvalidToken`, `ErrUnauthorized`, `ErrBadSignature`, `ErrSignupDisabled`, `ErrNotFound`, `ErrAlreadyExists`, `ErrAlreadyEnabled`, `ErrNotAllowed`, `ErrRateLimited`, `ErrInternal`, `ErrUpstream`, `ErrRateUnavailable`.
+- There is one sentinel per code: `ErrBadRequest`, `ErrBadTicker`, `ErrBadDestination`, `ErrAssetUnavailable`, `ErrAmountTooLow`, `ErrSuspended`, `ErrLimitExceeded`, `ErrInvalidCode`, `ErrNoSetup`, `ErrNotEnabled`, `ErrNoTarget`, `ErrInvalidToken`, `ErrPayoutAddressMismatch`, `ErrUnauthorized`, `ErrBadSignature`, `ErrTOTPRequired`, `ErrTOTPInvalid`, `ErrEmailCodeRequired`, `ErrEmailCodeInvalid`, `ErrTelegramCodeRequired`, `ErrTelegramCodeInvalid`, `ErrEmailUnverified`, `ErrSignupDisabled`, `ErrCustomerEmailsLocked`, `ErrNotAvailable`, `ErrNotFound`, `ErrAlreadyExists`, `ErrAlreadyEnabled`, `ErrNotAllowed`, `ErrPayoutAddressMissing`, `ErrRateLimited`, `ErrTOTPLocked`, `ErrInternal`, `ErrUpstream`, `ErrRateUnavailable`.
 - `apiErr.Retryable()` is true for `rate_limited`, `internal`, `upstream_error`, `rate_unavailable` and any 5xx.
 
 ### Retries and timeouts
@@ -306,7 +306,7 @@ client, err := receivify.NewClient(apiURL, apiKey,
 	receivify.WithMaxRetries(3),
 	receivify.WithRetryBackoff(250*time.Millisecond),
 	receivify.WithHTTPClient(&http.Client{Transport: myTransport}),
-	receivify.WithUserAgent("my-shop/2.1"), // sent as "receivify-go/1.0.0 my-shop/2.1"
+	receivify.WithUserAgent("my-shop/2.1"), // sent as "receivify-go/1.1.0 my-shop/2.1"
 )
 ```
 
@@ -353,18 +353,19 @@ gofmt -l .
 
 You can use the same approach in your own tests: pass `receivify.WithHTTPClient(&http.Client{Transport: yourFake})`, and sign fixture webhooks with `receivify.SignWebhook(body, secret, time.Now())`.
 
+## Account overview
+
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
+
+```go
+account, err := client.GetAccount(ctx)   // map[string]any: what the account has unlocked + live health
+```
+
 ## Links
 
 - Website: https://receivify.io
 - Docs and API reference: https://receivify.io/docs
-
-## Example projects
-
-Complete, runnable shops using this SDK (create an invoice, redirect to checkout, verify the signed webhook, mark the order paid), with comments explaining every step:
-
-- **net/http**: [`examples/go-net-http`](../examples/go-net-http)
-
-All examples: [`examples/`](../examples).
+- Terms of service: https://receivify.io/terms
 
 ## License
 

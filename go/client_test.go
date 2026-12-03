@@ -604,8 +604,14 @@ func TestEveryRegistryCodeMatchesItsOwnSentinelOnly(t *testing.T) {
 		CodeNotFound: ErrNotFound, CodeAlreadyExists: ErrAlreadyExists, CodeAlreadyEnabled: ErrAlreadyEnabled,
 		CodeNotAllowed: ErrNotAllowed, CodeRateLimited: ErrRateLimited, CodeInternal: ErrInternal,
 		CodeUpstreamError: ErrUpstream, CodeRateUnavailable: ErrRateUnavailable,
+		CodePayoutAddressMismatch: ErrPayoutAddressMismatch, CodeTOTPRequired: ErrTOTPRequired,
+		CodeTOTPInvalid: ErrTOTPInvalid, CodeEmailCodeRequired: ErrEmailCodeRequired,
+		CodeEmailCodeInvalid: ErrEmailCodeInvalid, CodeTelegramCodeRequired: ErrTelegramCodeRequired,
+		CodeTelegramCodeInvalid: ErrTelegramCodeInvalid, CodeEmailUnverified: ErrEmailUnverified,
+		CodeCustomerEmailsLocked: ErrCustomerEmailsLocked, CodeNotAvailable: ErrNotAvailable,
+		CodePayoutAddressMissing: ErrPayoutAddressMissing, CodeTOTPLocked: ErrTOTPLocked,
 	}
-	if len(sentinels) != len(ErrorCodes) || len(ErrorCodes) != 23 {
+	if len(sentinels) != len(ErrorCodes) || len(ErrorCodes) != 35 {
 		t.Fatalf("registry size mismatch: %d sentinels, %d codes", len(sentinels), len(ErrorCodes))
 	}
 	for _, code := range ErrorCodes {
@@ -930,5 +936,21 @@ func TestDoEscapeHatch(t *testing.T) {
 	}
 	if _, err := c.Do(ctx, "GET", "no-slash", nil, nil); err == nil {
 		t.Fatal("relative path should fail")
+	}
+}
+
+func TestGetAccountReadsTheAccountOverview(t *testing.T) {
+	c, rt, _ := newTestClient(t, func(r *recorded, n int) reply {
+		return reply{Body: map[string]any{"plan": "free", "webhooks": map[string]any{"healthy": true}}}
+	})
+	got, err := c.GetAccount(ctx)
+	if err != nil || got["plan"] != "free" {
+		t.Fatalf("got=%v err=%v", got, err)
+	}
+	if len(rt.calls) != 1 || rt.calls[0].Method != "GET" || rt.calls[0].Path != "/api/v1/account" {
+		t.Fatalf("calls=%+v", rt.calls)
+	}
+	if rt.calls[0].Header.Get("Authorization") == "" {
+		t.Fatal("account read must be authenticated")
 	}
 }

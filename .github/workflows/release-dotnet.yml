@@ -1,0 +1,42 @@
+# Copy to receivify/receivify-sdks/.github/workflows/release-dotnet.yml
+#
+# Publishes the C# SDK (the repo's dotnet/ folder) to NuGet when a tag `dotnet-vX.Y.Z` is pushed.
+# The tag must match the <Version> in dotnet/src/Receivify/Receivify.csproj, or nothing is published.
+#
+# One-time setup:
+#   1. nuget.org → sign in → your name → API Keys → Create. Glob pattern `Receivify`, scope Push.
+#   2. GitHub repo → Settings → Environments → new environment `nuget` → secret NUGET_API_KEY.
+name: Release (NuGet)
+
+on:
+  push:
+    tags: ['dotnet-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: nuget
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Tag matches the csproj version
+        working-directory: dotnet
+        run: |
+          want="dotnet-v$(grep -m1 '<Version>' src/Receivify/Receivify.csproj | sed -E 's/.*<Version>([^<]+)<.*/\1/')"
+          [ "$want" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != $want"; exit 1; }
+      - name: Run the suite
+        working-directory: dotnet
+        run: dotnet run --project tests/Receivify.Tests
+      - name: Pack
+        working-directory: dotnet
+        run: dotnet pack -c Release -o out src/Receivify
+      - name: Push to NuGet
+        working-directory: dotnet
+        run: dotnet nuget push "out/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}

@@ -181,6 +181,10 @@ class Invoice:
     created_at: Optional[str] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
     checkout_url: Optional[str] = None
+    #: Where the hosted checkout sends the payer after ``paid``, or ``None``.
+    return_url: Optional[str] = None
+    #: Where the hosted checkout sends the payer after expiry / cancellation, or ``None``.
+    cancel_url: Optional[str] = None
     #: Decimal places of this invoice's asset -- the divisor for ``amount_expected``.
     decimals: Optional[int] = None
     #: ``amount_expected`` already divided by ``10 ** decimals``, as a decimal STRING. Display only.
@@ -214,6 +218,8 @@ class Invoice:
             created_at=_opt_str(data, "created_at"),
             metadata=_obj(data, "metadata"),
             checkout_url=_opt_str(data, "checkout_url"),
+            return_url=_opt_str(data, "return_url"),
+            cancel_url=_opt_str(data, "cancel_url"),
             decimals=_opt_int(data, "decimals"),
             amount_decimal=_opt_str(data, "amount_decimal"),
             payment_uri=_opt_str(data, "payment_uri"),
@@ -799,6 +805,111 @@ class PayoutState:
             timelock_hours=_int(data, "timelock_hours"),
             email_confirmation=_bool(data, "email_confirmation"),
             instant=_bool(data, "instant"),
+            raw=dict(data),
+        )
+
+
+# --- mass payouts ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PayoutBatchItem:
+    """One destination in a mass payout."""
+
+    id: str = ""
+    address: str = ""
+    chain: Optional[str] = None
+    #: Base units, as an integer string.
+    amount: str = "0"
+    #: The same amount in the coin's own units, as a decimal string.
+    amount_decimal: str = "0"
+    reference: Optional[str] = None
+    status: str = ""
+    txid: Optional[str] = None
+    error: Optional[str] = None
+    raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "PayoutBatchItem":
+        return cls(
+            id=_str(data, "id"),
+            address=_str(data, "address"),
+            chain=_opt_str(data, "chain"),
+            amount=_money(data, "amount"),
+            amount_decimal=_money(data, "amount_decimal"),
+            reference=_opt_str(data, "reference"),
+            status=_str(data, "status"),
+            txid=_opt_str(data, "txid"),
+            error=_opt_str(data, "error"),
+            raw=dict(data),
+        )
+
+
+@dataclass(frozen=True)
+class PayoutBatch:
+    """A recorded mass payout.  Creating one broadcasts NOTHING.
+
+    Fund :attr:`funding_address` with :attr:`funding_required` (plus
+    :attr:`funding_gas_required` of the chain's gas coin for a token batch) and the
+    worker sends every item.  Amounts are base-unit integer strings; the ``*_decimal``
+    twins are the same values in the coin's own units.
+    """
+
+    id: str = ""
+    asset: str = ""
+    reference: Optional[str] = None
+    #: ``pending`` (waiting for funds), ``funded``, ``sending``, ``sent``, ``partial``,
+    #: ``failed``, ``cancelled`` or ``expired``.
+    status: str = ""
+    status_reason: Optional[str] = None
+    funding_address: Optional[str] = None
+    funding_required: Optional[str] = None
+    funding_required_decimal: Optional[str] = None
+    funding_gas_required: Optional[str] = None
+    funded_at: Optional[str] = None
+    funding_expires_at: Optional[str] = None
+    chain: Optional[str] = None
+    testnet: bool = False
+    txid: Optional[str] = None
+    #: Present once a finished EVM batch's leftover went back to your payout address:
+    #: ``{"status": ..., "returns": [{"asset", "amount", "txid", "destination"}]}``.
+    leftover: Optional[Dict[str, Any]] = None
+    count: int = 0
+    total: str = "0"
+    total_decimal: str = "0"
+    tally: Dict[str, int] = field(default_factory=dict)
+    items: List[PayoutBatchItem] = field(default_factory=list)
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "PayoutBatch":
+        items = data.get("items")
+        leftover = data.get("leftover")
+        return cls(
+            id=_str(data, "id"),
+            asset=_str(data, "asset"),
+            reference=_opt_str(data, "reference"),
+            status=_str(data, "status"),
+            status_reason=_opt_str(data, "status_reason"),
+            funding_address=_opt_str(data, "funding_address"),
+            funding_required=_opt_money(data, "funding_required"),
+            funding_required_decimal=_opt_money(data, "funding_required_decimal"),
+            funding_gas_required=_opt_money(data, "funding_gas_required"),
+            funded_at=_opt_str(data, "funded_at"),
+            funding_expires_at=_opt_str(data, "funding_expires_at"),
+            chain=_opt_str(data, "chain"),
+            testnet=_bool(data, "testnet"),
+            txid=_opt_str(data, "txid"),
+            leftover=dict(leftover) if isinstance(leftover, Mapping) else None,
+            count=_int(data, "count"),
+            total=_money(data, "total"),
+            total_decimal=_money(data, "total_decimal"),
+            tally={str(k): int(v) for k, v in _obj(data, "tally").items() if isinstance(v, int)},
+            items=[PayoutBatchItem.from_dict(i) for i in items or [] if isinstance(i, Mapping)],
+            created_at=_opt_str(data, "created_at"),
+            updated_at=_opt_str(data, "updated_at"),
             raw=dict(data),
         )
 

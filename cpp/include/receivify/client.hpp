@@ -284,6 +284,14 @@ class Client {
     return Page<Ticker>::from_json(request(spec, opts).body);
   }
 
+  /// `GET /api/v1/account` — what the account has unlocked plus live account health. The shape is
+  /// open-ended, so it comes back as the untouched `Json`. The server caches it ~60s per API key.
+  Json get_account(const RequestOptions& opts = {}) {
+    RequestSpec spec;
+    spec.path = "/api/v1/account";
+    return request(spec, opts).body;
+  }
+
   /* ================================================================ *
    * Webhook secret rotation
    * ================================================================ */

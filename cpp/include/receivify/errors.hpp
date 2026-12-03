@@ -238,8 +238,11 @@ inline const std::vector<std::string>& error_codes() {
   static const std::vector<std::string> kCodes = {
       "bad_request",  "bad_ticker", "bad_destination", "asset_unavailable", "amount_too_low",
       "suspended",    "limit_exceeded", "invalid_code", "no_setup",         "not_enabled",
-      "no_target",    "invalid_token",  "unauthorized", "bad_signature",    "signup_disabled",
-      "not_found",    "already_exists", "already_enabled", "not_allowed",   "rate_limited",
+      "no_target",    "invalid_token",  "payout_address_mismatch", "unauthorized", "bad_signature",
+      "totp_required", "totp_invalid", "email_code_required", "email_code_invalid",
+      "telegram_code_required", "telegram_code_invalid", "email_unverified", "signup_disabled",
+      "customer_emails_locked", "not_available", "not_found", "already_exists", "already_enabled",
+      "not_allowed",  "payout_address_missing", "rate_limited", "totp_locked",
       "internal",     "upstream_error", "rate_unavailable"};
   return kCodes;
 }
@@ -272,6 +275,17 @@ inline const std::vector<std::string>& error_codes() {
   if (code == "internal") throw InternalError(code, detail, std::move(ctx));
   if (code == "upstream_error") throw UpstreamError(code, detail, std::move(ctx));
   if (code == "rate_unavailable") throw RateUnavailableError(code, detail, std::move(ctx));
+
+  // Newer codes share the closest existing type; `code()` tells them apart.
+  if (code == "payout_address_mismatch") throw BadDestinationError(code, detail, std::move(ctx));
+  if (code == "payout_address_missing") throw NotAllowedError(code, detail, std::move(ctx));
+  if (code == "totp_required" || code == "email_code_required" || code == "telegram_code_required")
+    throw UnauthorizedError(code, detail, std::move(ctx));
+  if (code == "totp_invalid" || code == "email_code_invalid" || code == "telegram_code_invalid")
+    throw InvalidCodeError(code, detail, std::move(ctx));
+  if (code == "totp_locked") throw RateLimitedError(code, detail, std::move(ctx));
+  // `email_unverified`, `customer_emails_locked` and `not_available` (403) have no closer type
+  // than `ApiError`, which the fall-through below throws.
 
   // A 429 without a recognised code still deserves the rate-limit accessors.
   if (ctx.status == 429) throw RateLimitedError(code, detail, std::move(ctx));

@@ -88,7 +88,7 @@ public sealed class MoneyStringConverter : JsonConverter<string?>
 
 internal static class SdkVersion
 {
-    public const string Value = "1.0.0";
+    public const string Value = "1.1.0";
 
     public static string UserAgent { get; } = "receivify-dotnet/" + Value;
 }

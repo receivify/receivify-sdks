@@ -128,6 +128,18 @@ TEST(public_catalogue_endpoints_send_no_credential) {
   CHECK(h.transport->header(h.transport->last(), "authorization") == nullptr);
 }
 
+TEST(get_account_reads_the_overview_with_the_key) {
+  Harness h;
+  h.transport->queue(200, R"({"plan":"free","webhooks":{"healthy":true}})");
+  auto client = h.make();
+  auto account = client->get_account();
+  CHECK_EQ(account["plan"].as_string(), "free");
+  const auto& req = h.transport->last();
+  CHECK_EQ(req.url, "https://receivify.io/api/v1/account");
+  const std::string* auth = h.transport->header(req, "authorization");
+  CHECK(auth != nullptr);
+}
+
 TEST(ids_are_url_encoded_so_a_hostile_id_cannot_forge_a_path) {
   Harness h;
   h.transport->queue(200, kInvoiceJson);

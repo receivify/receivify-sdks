@@ -18,7 +18,7 @@ forwarding addresses, payment links and signed webhooks.
 The SDK is a plain class library. Reference the project directly, or pack it:
 
 ```bash
-dotnet add reference path/to/receivify-sdks/dotnet/src/Receivify/Receivify.csproj
+dotnet add reference path/to/integrations/csharp-sdk/src/Receivify/Receivify.csproj
 ```
 
 ---
@@ -353,14 +353,20 @@ catch (ReceivifyConnectionException ex)
 | `not_enabled` | `NotEnabledException` | 400 |
 | `no_target` | `NoTargetException` | 400 |
 | `invalid_token` | `InvalidTokenException` | 400 |
+| `payout_address_mismatch` | `BadDestinationException` | 400 |
 | `unauthorized` | `UnauthorizedException` | 401 |
 | `bad_signature` | `BadSignatureException` | 401 |
+| `totp_required`, `email_code_required`, `telegram_code_required` | `UnauthorizedException` | 401 |
+| `totp_invalid`, `email_code_invalid`, `telegram_code_invalid` | `InvalidCodeException` | 401 |
+| `email_unverified`, `customer_emails_locked`, `not_available` | `ReceivifyApiException` | 403 |
 | `signup_disabled` | `SignupDisabledException` | 403 |
 | `not_found` | `NotFoundException` | 404 |
 | `already_exists` | `AlreadyExistsException` | 409 |
 | `already_enabled` | `AlreadyEnabledException` | 409 |
 | `not_allowed` | `NotAllowedException` | 409 |
+| `payout_address_missing` | `NotAllowedException` | 409 |
 | `rate_limited` | `RateLimitedException` | 429 |
+| `totp_locked` | `RateLimitedException` | 429 |
 | `internal` | `InternalServerException` | 500 |
 | `upstream_error` | `UpstreamException` | 502 |
 | `rate_unavailable` | `RateUnavailableException` | 503 |
@@ -420,7 +426,7 @@ is exponential with jitter, honouring `Retry-After` first and then `X-RateLimit-
 | Escape hatch | `RequestAsync<T>`, `SendAsync<T>` for any endpoint this version does not model |
 
 Deliberately **not** modelled: `/api/admin/**` and `/api/auth/**` (outside the SDK surface),
-`POST /api/v1/btcpay/webhook` (an inbound provider webhook), `/api/v1/2fa/*` and
+`/api/v1/2fa/*` and
 `/api/public/payouts/confirm` (browser session flows), and `POST /api/public/signup` — so no SDK
 code path can ever mint credentials.
 
@@ -469,7 +475,7 @@ would turn a new value into a decoding failure. Always keep a default branch.
 ## Building and testing
 
 ```bash
-cd dotnet
+cd integrations/csharp-sdk
 
 dotnet build                                   # library + tests
 dotnet run --project tests/Receivify.Tests     # the suite; exits non-zero on failure
@@ -481,13 +487,19 @@ opened. Coverage includes the list envelope and auto-pagination, error-code mapp
 degrading gracefully, money staying an exact string end to end, signature verification with the
 current *and* the previous secret, a tampered body, a stale timestamp, and the retry gate.
 
-## Example projects
+## Account overview
 
-Complete, runnable shops using this SDK (create an invoice, redirect to checkout, verify the signed webhook, mark the order paid), with comments explaining every step:
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
 
-- **ASP.NET Core minimal API**: [`examples/dotnet-minimal-api`](../examples/dotnet-minimal-api)
+```csharp
+var account = await client.GetAccountAsync();   // Dictionary<string, JsonElement>
+```
 
-All examples: [`examples/`](../examples).
+## Links
+
+- Website: https://receivify.io
+- Documentation and API reference: https://receivify.io/docs
+- Terms of service: https://receivify.io/terms
 
 ## License
 

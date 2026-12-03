@@ -59,7 +59,7 @@ public final class Invoice extends ReceivifyObject {
         return string("fiat_currency");
     }
 
-    /** @return the EVM chain, {@code solana}/{@code tron}, or {@code null} for BTC and BTCPay coins */
+    /** @return the EVM chain, {@code solana}/{@code tron}, or {@code null} for BTC and the other UTXO-provider coins */
     public String getChain() {
         return string("chain");
     }

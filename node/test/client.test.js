@@ -5,6 +5,9 @@ import {
   Receivify,
   ReceivifyApiError,
   ReceivifyConnectionError,
+  BadDestinationError,
+  ERROR_CODES,
+  InvalidCodeError,
   NotFoundError,
   NotAllowedError,
   RateLimitedError,
@@ -329,6 +332,31 @@ test('each documented code maps to a distinct class', async () => {
       () => client(f, { maxRetries: 0 }).cancelInvoice('id-1'),
       (err) => err instanceof Cls && err.code === code,
     );
+  }
+});
+
+test('newer server codes are registered and map to the closest existing class', async () => {
+  const cases = [
+    [400, 'payout_address_mismatch', BadDestinationError],
+    [409, 'payout_address_missing', NotAllowedError],
+    [401, 'totp_required', UnauthorizedError],
+    [401, 'telegram_code_invalid', InvalidCodeError],
+    [429, 'totp_locked', RateLimitedError],
+    [403, 'email_unverified', ReceivifyApiError],
+  ];
+  for (const [status, code, Cls] of cases) {
+    const f = constantFetch({ status, body: { error: code, detail: 'x' } });
+    await assert.rejects(
+      () => client(f, { maxRetries: 0 }).createInvoice({ amount_sats: '1000' }),
+      (err) => err instanceof Cls && err.code === code && err.status === status,
+    );
+  }
+  for (const code of [
+    'payout_address_mismatch', 'totp_required', 'totp_invalid', 'email_code_required', 'email_code_invalid',
+    'telegram_code_required', 'telegram_code_invalid', 'email_unverified', 'customer_emails_locked',
+    'not_available', 'payout_address_missing', 'totp_locked',
+  ]) {
+    assert.ok(ERROR_CODES.includes(code), `${code} is in ERROR_CODES`);
   }
 });
 

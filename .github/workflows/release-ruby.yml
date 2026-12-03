@@ -1,0 +1,46 @@
+# Copy to receivify/receivify-sdks/.github/workflows/release-ruby.yml
+#
+# Publishes the Ruby gem (the repo's ruby/ folder) to RubyGems when a tag `ruby-vX.Y.Z` is pushed.
+# The tag must match Receivify::VERSION in ruby/lib/receivify/version.rb, or nothing is published.
+# It uses RUBYGEMS TRUSTED PUBLISHING (OIDC): no API key is stored anywhere.
+#
+# One-time setup:
+#   1. rubygems.org → sign up and turn on multi-factor authentication.
+#   2. rubygems.org → your gem `receivify` (after the first push) or "Trusted Publishers" → add a
+#      pending publisher: GitHub Actions, owner receivify, repository receivify-sdks,
+#      workflow release-ruby.yml, environment rubygems.
+#   3. GitHub repo → Settings → Environments → new environment `rubygems` (optionally require a reviewer).
+name: Release (RubyGems)
+
+on:
+  push:
+    tags: ['ruby-v*']
+
+permissions:
+  contents: read
+  id-token: write # RubyGems trusted publishing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: rubygems
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Tag matches VERSION
+        working-directory: ruby
+        run: |
+          want="ruby-v$(ruby -Ilib -e 'require "receivify/version"; print Receivify::VERSION')"
+          [ "$want" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != $want"; exit 1; }
+      - name: Run the suite
+        working-directory: ruby
+        run: ruby -Ilib -Itest test/run_all.rb
+      - name: Exchange the OIDC token for a RubyGems key
+        uses: rubygems/configure-rubygems-credentials@v1
+      - name: Build and push the gem
+        working-directory: ruby
+        run: |
+          gem build receivify.gemspec
+          gem push receivify-*.gem

@@ -37,6 +37,7 @@ from .resources import (
     ForwardDetail,
     Invoice,
     PaymentLink,
+    PayoutBatch,
     PayoutState,
     PublicInvoice,
     RecurringSchedule,
@@ -189,9 +190,16 @@ class Receivify:
         callback_url: Optional[str] = None,
         metadata: Optional[Mapping[str, Any]] = None,
         add_fee_ontop: Optional[bool] = None,
+        customer_email: Optional[str] = None,
+        notify: Optional[bool] = None,
         idempotency_key: Optional[str] = None,
+        return_url: Optional[str] = None,
+        cancel_url: Optional[str] = None,
     ) -> Invoice:
         """Create an invoice -- ``POST /api/v1/invoices``.
+
+        ``return_url`` / ``cancel_url``: where the hosted checkout sends the payer after
+        ``paid`` / after expiry or cancellation.  https only, at most 2048 characters.
 
         Exactly one amount is required.  They are tried in this order and the first
         present one wins: ``amount_fiat`` (+ ``currency``), ``amount``, ``amount_sats``,
@@ -230,6 +238,10 @@ class Receivify:
             body["reference"] = reference
         if callback_url is not None:
             body["callback_url"] = callback_url
+        if return_url is not None:
+            body["return_url"] = return_url
+        if cancel_url is not None:
+            body["cancel_url"] = cancel_url
         if metadata is not None:
             body["metadata"] = dict(metadata)
         if add_fee_ontop is not None:
@@ -237,6 +249,13 @@ class Receivify:
                 # The API rejects anything but a real JSON boolean with 400 bad_request.
                 raise TypeError("add_fee_ontop must be a bool, got {}.".format(type(add_fee_ontop).__name__))
             body["add_fee_ontop"] = add_fee_ontop
+        if customer_email is not None:
+            # Receivify emails the customer (needs customer emails unlocked: 403 otherwise).
+            body["customer_email"] = customer_email
+        if notify is not None:
+            if not isinstance(notify, bool):
+                raise TypeError("notify must be a bool, got {}.".format(type(notify).__name__))
+            body["notify"] = notify
         payload = self._request_json(
             "POST", "/api/v1/invoices", body=body, idempotency_key=idempotency_key
         )
@@ -314,7 +333,7 @@ class Receivify:
 
         **Deterministic.**  Identity is ``(merchant, asset, destination, callback)``, so
         repeating the call returns the same forward (200) instead of burning a second HD
-        derivation index.  The single-session BTCPay tickers (``ltc``, ``doge``, ``bch``,
+        derivation index.  The single-session tickers (``ltc``, ``doge``, ``bch``,
         ``xmr``, ``zec``) are never deduped and always mint a fresh address.
 
         Note ``callback`` is part of that identity: a different callback URL creates a
@@ -434,6 +453,27 @@ class Receivify:
         """The coins enabled for invoicing.  Display metadata -- see :class:`Asset`."""
         payload = self._request_json("GET", "/api/v1/assets", auth=False)
         return Page.from_dict(payload, Asset.from_dict)
+
+    def estimate_network_fees(
+        self,
+        *,
+        chain: Optional[str] = None,
+        asset: Optional[str] = None,
+        ticker: Optional[str] = None,
+    ) -> JsonDict:
+        """Current NETWORK (blockchain) fees per chain.  No API key needed.
+
+        Advisory only, and never a fabricated ``0``: a chain with no data is
+        ``status: "unavailable"`` with empty ``levels``; a stale one says ``stale: True``.
+        Filters combine with AND.  One finite page, returned as the raw list envelope.
+        """
+        payload = self._request_json(
+            "GET",
+            "/api/v1/fees/estimate",
+            params={"chain": chain, "asset": asset, "ticker": ticker},
+            auth=False,
+        )
+        return _expect_object(payload, "fee estimate")
 
     # -- payment links -----------------------------------------------------------------
 
@@ -762,6 +802,91 @@ class Receivify:
             "POST", "/api/v1/payouts/changes/{}/cancel".format(_seg(change_id))
         )
         return _expect_object(payload, "ack")
+
+    def get_payout_status(self) -> JsonDict:
+        """Per network: ``set``, ``missing`` or ``pending_change``, with masked addresses.
+
+        Read-only by design: no API key can repoint payouts.  Send the merchant to the
+        returned ``dashboard_url`` instead.
+        """
+        payload = self._request_json("GET", "/api/v1/payout-status")
+        return _expect_object(payload, "payout status")
+
+    def get_account(self) -> JsonDict:
+        """What the account has unlocked, plus live account health.  Cached ~60s per key."""
+        payload = self._request_json("GET", "/api/v1/account")
+        return _expect_object(payload, "account")
+
+    def get_fee_tier(self) -> JsonDict:
+        """The rate an invoice created now would be quoted, month-to-date volume, next tier."""
+        payload = self._request_json("GET", "/api/v1/fees/tier")
+        return _expect_object(payload, "fee tier")
+
+    # -- mass payouts ------------------------------------------------------------------
+
+    def create_payout_batch(
+        self,
+        *,
+        asset: str,
+        items: Sequence[Mapping[str, Any]],
+        chain: Optional[str] = None,
+        reference: Optional[str] = None,
+        dry_run: bool = False,
+        idempotency_key: Optional[str] = None,
+    ) -> PayoutBatch:
+        """Pay many destinations in one request (1-500 items).  **Broadcasts nothing.**
+
+        The batch is validated (all-or-nothing), priced and recorded; you then fund its
+        ``funding_address`` and the worker sends.  Each item is
+        ``{"address": ..., "amount": "0.01", "chain"?: ..., "reference"?: ...}`` and
+        ``amount`` MUST be a decimal string -- a float is refused here, before it can
+        round.  A ``reference`` already used returns the EXISTING batch instead of
+        paying everyone twice.  ``dry_run=True`` validates and totals without creating.
+        """
+        clean: List[JsonDict] = []
+        for index, item in enumerate(items):
+            amount = item.get("amount")
+            if not isinstance(amount, (str, Decimal)) or isinstance(amount, bool):
+                raise TypeError(
+                    "items[{}].amount must be a decimal string like \"0.01\", got {}.".format(
+                        index, type(amount).__name__
+                    )
+                )
+            row = dict(item)
+            row["amount"] = str(amount)
+            clean.append(row)
+        body: JsonDict = {"asset": asset, "items": clean}
+        if chain is not None:
+            body["chain"] = chain
+        if reference is not None:
+            body["reference"] = reference
+        payload = self._request_json(
+            "POST",
+            "/api/v1/payouts/batch",
+            params={"dry_run": "1"} if dry_run else None,
+            body=body,
+            idempotency_key=idempotency_key,
+        )
+        return PayoutBatch.from_dict(_expect_object(payload, "payout batch"))
+
+    def list_payout_batches(
+        self, *, limit: Optional[int] = None, cursor: Optional[str] = None
+    ) -> Page[PayoutBatch]:
+        """One page of mass payout batches, newest first."""
+        payload = self._request_json(
+            "GET", "/api/v1/payouts/batch", params={"limit": limit, "cursor": cursor}
+        )
+        return Page.from_dict(payload, PayoutBatch.from_dict)
+
+    def iter_payout_batches(self, *, limit: Optional[int] = None) -> Iterator[PayoutBatch]:
+        """Every batch across every page, following ``next_cursor`` lazily."""
+        return auto_paginate(self.list_payout_batches, limit=limit)
+
+    def list_payout_batch_chains(self) -> List[JsonDict]:
+        """The EVM chains (and their assets) a batch may name as its ``chain``."""
+        payload = self._request_json("GET", "/api/v1/payouts/batch/chains")
+        data = _expect_object(payload, "chain list").get("data")
+        return [dict(c) for c in data or [] if isinstance(c, Mapping)]
 
     def get_settings(self) -> Settings:
         payload = self._request_json("GET", "/api/v1/settings")

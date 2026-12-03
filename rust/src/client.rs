@@ -534,6 +534,14 @@ impl Client {
         self.call(Call::new(Method::Get, "/api/v1/tickers").public())
     }
 
+    // ------------------------------------------------------------------ account
+
+    /// `GET /api/v1/account`: what the account has unlocked plus live account health. The shape
+    /// is open-ended, so it is returned as untyped JSON. The server caches it ~60s per API key.
+    pub fn get_account(&self) -> Result<Value> {
+        self.call(Call::new(Method::Get, "/api/v1/account"))
+    }
+
     // ------------------------------------------------------------------ webhook secret
 
     /// `POST /api/v1/webhooks/secret/rotate`. The new secret is returned ONCE; store it now.

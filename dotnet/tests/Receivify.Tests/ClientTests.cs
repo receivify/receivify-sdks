@@ -562,6 +562,16 @@ internal static class ClientTests
             Test.IsFalse(summary.Fx.Stale, "and it is fresh");
         }).ConfigureAwait(false);
 
+        await Test.RunAsync("GetAccountAsync reads /api/v1/account with the key", async () =>
+        {
+            (ReceivifyClient client, FakeTransport transport) = TestClient.Create();
+            transport.EnqueueOk("""{ "plan": "free", "webhooks": { "healthy": true } }""");
+
+            Dictionary<string, System.Text.Json.JsonElement> account = await client.GetAccountAsync().ConfigureAwait(false);
+
+            Test.AreEqual("free", account["plan"].GetString(), "the open-ended overview is returned as-is");
+        }).ConfigureAwait(false);
+
         Test.Section("Shown-once fields and idempotent replays");
 
         await Test.RunAsync("a replayed key creation has a null secret and the replay header", async () =>

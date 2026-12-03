@@ -15,9 +15,6 @@ Invoices, forwarding addresses, payment links and signed webhooks for the
 
 ## Install
 
-> The Maven Central package is coming soon. Until it's published, run the "Build from source"
-> step below once; the coordinates then resolve from your local Maven repository.
-
 **Maven**
 
 ```xml
@@ -377,6 +374,13 @@ One class per frozen code: `BadRequestException`, `BadTickerException`, `BadDest
 `InternalServerException`, `UpstreamException`, `RateUnavailableException`. Branch on the type or
 on `getCode()`, never on the detail text.
 
+Some codes share the closest existing type (branch on `getCode()` to tell them apart):
+`payout_address_mismatch` throws `BadDestinationException`; `payout_address_missing` throws
+`NotAllowedException`; `totp_required`, `email_code_required` and `telegram_code_required` throw
+`UnauthorizedException`; `totp_invalid`, `email_code_invalid` and `telegram_code_invalid` throw
+`InvalidCodeException`; `totp_locked` throws `RateLimitedException`; `email_unverified`,
+`customer_emails_locked` and `not_available` throw plain `ReceivifyApiException`.
+
 **Retries.** The client retries `429`/`5xx`/connection failures (2 retries by default, honouring
 `Retry-After` and `X-RateLimit-Reset`) only when that is safe: `GET`s, and creates that carry an
 `Idempotency-Key`. A `POST` without a key is never retried, so it cannot double-charge anyone.
@@ -446,13 +450,19 @@ javac -d out $(find src -name '*.java') && java -cp out io.receivify.RunTests
 
 ---
 
-## Example projects
+## Account overview
 
-Complete, runnable shops using this SDK (create an invoice, redirect to checkout, verify the signed webhook, mark the order paid), with comments explaining every step:
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
 
-- **Spring Boot**: [`examples/java-spring-boot`](../examples/java-spring-boot)
+```java
+Map<String, Object> account = client.getAccount();   // what the account has unlocked + live health
+```
 
-All examples: [`examples/`](../examples).
+## Links
+
+- Website: https://receivify.io
+- Documentation and API reference: https://receivify.io/docs
+- Terms of service: https://receivify.io/terms
 
 ## License
 

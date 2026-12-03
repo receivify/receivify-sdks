@@ -1,0 +1,55 @@
+# Copy to receivify/receivify-sdks/.github/workflows/release-java.yml
+#
+# Publishes the Java SDK (the repo's java/ folder) to Maven Central when a tag `java-vX.Y.Z` is
+# pushed. The tag must match the version in java/pom.xml, or nothing is published.
+# The release profile in java/pom.xml signs the jar and uploads it with the Central Publishing plugin.
+#
+# One-time setup (click by click):
+#   1. central.sonatype.com → sign up → Namespaces → add `io.receivify` → add the TXT record it shows
+#      at the DNS of receivify.io → Verify.
+#   2. central.sonatype.com → your account → Generate User Token. Keep the username and token.
+#   3. On your computer: `gpg --full-generate-key` (RSA 4096), then publish the public key:
+#      `gpg --keyserver keyserver.ubuntu.com --send-keys <KEY-ID>`.
+#      Export the private key: `gpg --armor --export-secret-keys <KEY-ID>`.
+#   4. GitHub repo → Settings → Environments → new environment `maven` → secrets:
+#      CENTRAL_USERNAME, CENTRAL_TOKEN, GPG_PRIVATE_KEY (the exported block), GPG_PASSPHRASE.
+name: Release (Maven Central)
+
+on:
+  push:
+    tags: ['java-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: maven
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_TOKEN
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+      - name: Tag matches pom version
+        working-directory: java
+        run: |
+          ver=$(grep -m1 '<version>' pom.xml | sed -E 's/.*<version>([^<]+)<.*/\1/')
+          want="java-v$ver"
+          [ "$want" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != $want"; exit 1; }
+      - name: Run the suite
+        working-directory: java
+        run: mvn -B test
+      - name: Sign, build and publish
+        working-directory: java
+        run: mvn -B -P release deploy
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

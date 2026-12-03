@@ -1198,6 +1198,30 @@ public sealed partial class ReceivifyClient
     }
 
     /// <summary>
+    /// <c>GET /api/v1/account</c> — what the account has unlocked plus live account health. The
+    /// shape is open-ended, so it is returned as a dictionary of <see cref="System.Text.Json.JsonElement"/>.
+    /// The server caches it for about a minute per API key.
+    /// </summary>
+    /// <param name="options">Per-call options.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    public async Task<Dictionary<string, System.Text.Json.JsonElement>> GetAccountAsync(
+        RequestOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Required(
+            await RequestAsync<Dictionary<string, System.Text.Json.JsonElement>>(
+                HttpMethod.Get,
+                "/api/v1/account",
+                query: null,
+                body: null,
+                options,
+                requiresAuth: true,
+                supportsIdempotencyKey: false,
+                cancellationToken).ConfigureAwait(false),
+            "GET /api/v1/account");
+    }
+
+    /// <summary>
     /// <c>GET /api/v1/summary</c> — the dashboard composite. Its <see cref="FxSnapshot"/> rates are
     /// advisory JSON numbers; nothing here is paginated.
     /// </summary>

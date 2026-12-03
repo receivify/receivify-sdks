@@ -1,0 +1,36 @@
+# Copy to receivify/receivify-sdks/.github/workflows/release-rust.yml
+#
+# Publishes the Rust SDK (the repo's rust/ folder) to crates.io when a tag `rust-vX.Y.Z` is pushed.
+# The tag must match rust/Cargo.toml's version, or nothing is published.
+#
+# One-time setup:
+#   1. crates.io → sign in with GitHub → Account Settings → API Tokens → New token.
+#      Scopes: publish-new and publish-update, crate `receivify`.
+#   2. GitHub repo → Settings → Environments → new environment `crates` → secret CARGO_REGISTRY_TOKEN.
+name: Release (crates.io)
+
+on:
+  push:
+    tags: ['rust-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: crates
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tag matches Cargo.toml version
+        working-directory: rust
+        run: |
+          want="rust-v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          [ "$want" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != $want"; exit 1; }
+      - run: cargo test
+        working-directory: rust
+      - run: cargo publish
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

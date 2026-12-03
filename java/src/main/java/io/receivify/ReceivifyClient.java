@@ -42,7 +42,7 @@ import java.util.function.Function;
  */
 public final class ReceivifyClient {
     /** The SDK version. */
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.1.0";
 
     /** The User-Agent this SDK sends. */
     public static final String USER_AGENT = "receivify-java/" + VERSION;
@@ -911,6 +911,17 @@ public final class ReceivifyClient {
     public Ack updateSettings(UpdateSettingsParams params) {
         requireNonNull(params, "params");
         return new Ack(object(send("PATCH", "/api/v1/settings", null, params.toMap(), null, true, false, true)));
+    }
+
+    /**
+     * {@code GET /api/v1/account}: what the account has unlocked plus live account health. The
+     * shape is open-ended, so it is returned as the decoded JSON tree. The server caches it for
+     * about a minute per API key.
+     *
+     * @return the account overview
+     */
+    public Map<String, Object> getAccount() {
+        return object(send("GET", "/api/v1/account", null, null, null, true, false, true));
     }
 
     /** @return the dashboard composite */

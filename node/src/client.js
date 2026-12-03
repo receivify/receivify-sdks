@@ -223,6 +223,15 @@ export class Receivify {
     return this.request('GET', '/api/v1/assets', { auth: false, ...opts });
   }
 
+  /**
+   * `GET /api/v1/fees/estimate` — current NETWORK (blockchain) fees per chain. Advisory only;
+   * never a fabricated `0` (a chain with no data is `status: "unavailable"`). Filter with
+   * `chain`, `asset` or `ticker`; they combine with AND. One finite page.
+   */
+  estimateNetworkFees(params = {}, opts = {}) {
+    return this.request('GET', '/api/v1/fees/estimate', { auth: false, query: pick(params, ['chain', 'asset', 'ticker']), ...opts });
+  }
+
   /* ================================================================ *
    * Webhooks — account endpoints, delivery log, secret rotation
    * ================================================================ */
@@ -432,6 +441,64 @@ export class Receivify {
   /** `POST /api/v1/payouts/changes/{id}/cancel` — returns an ACK. */
   cancelPayoutChange(id, opts = {}) {
     return this.request('POST', `/api/v1/payouts/changes/${enc(id)}/cancel`, opts);
+  }
+
+  /**
+   * `GET /api/v1/payout-status` — per network: `set`, `missing` or `pending_change`, with masked
+   * addresses. READ-ONLY by design: no API key can repoint payouts; send the merchant to
+   * `dashboard_url` instead.
+   */
+  getPayoutStatus(opts = {}) {
+    return this.request('GET', '/api/v1/payout-status', opts);
+  }
+
+  /** `GET /api/v1/account` — what the account has unlocked, plus live health. Cached ~60s per key. */
+  getAccount(opts = {}) {
+    return this.request('GET', '/api/v1/account', opts);
+  }
+
+  /** `GET /api/v1/fees/tier` — the rate an invoice created now would be quoted, MTD volume, next tier. */
+  getFeeTier(opts = {}) {
+    return this.request('GET', '/api/v1/fees/tier', opts);
+  }
+
+  /* ================================================================ *
+   * Mass payouts
+   * ================================================================ */
+
+  /**
+   * `POST /api/v1/payouts/batch` — pay many destinations in one request (max 500 items).
+   *
+   * Does NOT broadcast: it validates, prices and records the batch; you then fund its
+   * `funding_address` and the worker sends. Validation is all-or-nothing. `amount` values must be
+   * DECIMAL STRINGS (`"0.01"`), never numbers. A `reference` already used returns the EXISTING
+   * batch (HTTP 200) instead of paying everyone twice; a genuine create is 201.
+   *
+   * Pass `{ dryRun: true }` in `opts` to validate and total the batch without creating it.
+   */
+  createPayoutBatch(params, opts = {}) {
+    const { dryRun, ...rest } = opts;
+    return this.request('POST', '/api/v1/payouts/batch', {
+      body: params,
+      idempotent: true,
+      ...(dryRun ? { query: { dry_run: '1' } } : {}),
+      ...rest,
+    });
+  }
+
+  /** `GET /api/v1/payouts/batch` — one page of batches, newest first. */
+  listPayoutBatches(params = {}, opts = {}) {
+    return this.request('GET', '/api/v1/payouts/batch', { query: pick(params, ['limit', 'cursor']), ...opts });
+  }
+
+  /** Auto-paginating `listPayoutBatches`. */
+  payoutBatches(params = {}, opts = {}) {
+    return this.paginate((p, o) => this.listPayoutBatches(p, o), params, opts);
+  }
+
+  /** `GET /api/v1/payouts/batch/chains` — the EVM chains (and their assets) a batch may use. */
+  listPayoutBatchChains(opts = {}) {
+    return this.request('GET', '/api/v1/payouts/batch/chains', opts);
   }
 
   /* ================================================================ *

@@ -15,7 +15,7 @@ import (
 )
 
 // Version is the SDK version, also sent in the User-Agent header.
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 // UserAgent is the identity this SDK sends on every request.
 const UserAgent = "receivify-go/" + Version

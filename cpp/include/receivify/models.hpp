@@ -82,7 +82,7 @@ struct Invoice {
   std::optional<std::string> fiat_currency;
 
   std::optional<std::string> chain;
-  std::optional<std::string> provider;  ///< `bitcoind`, `btcpay`, `evm`, `solana`, `tron`, or absent.
+  std::optional<std::string> provider;  ///< `bitcoind`, `utxo`, `evm`, `solana`, `tron`, or absent.
   std::string address;                  ///< The deposit address. Exactly this asset, exactly this chain.
   std::string status;                   ///< Open enum — see `receivify::status`.
   std::string expires_at;

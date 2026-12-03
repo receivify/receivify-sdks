@@ -25,12 +25,13 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Iterable, List, Mapping, Optional, Tuple, Union
 
 from .errors import SignatureVerificationError, WebhookPayloadError
-from .resources import _int, _money, _opt_str, _str
+from .resources import _int, _money, _opt_int, _opt_str, _str
 
 __all__ = [
     "SIGNATURE_HEADER",
@@ -61,8 +62,11 @@ BodyInput = Union[str, bytes, bytearray]
 class InvoiceEventData:
     """``data`` for ``invoice.*``, ``sweep.sent`` and ``test``.
 
-    A narrow projection: it carries NO ``asset`` and NO ``chain``, so a multi-coin
-    merchant must call ``get_invoice(id)`` to learn which coin the event is about.
+    A narrow projection. Events for a real invoice also carry (additive, optional)
+    ``asset``, ``chain``, the incoming ``payments`` (``txid``, ``confirmations``,
+    ``amount``, ``explorer_url``), ``confirmations_required`` and ``confirmations``;
+    ``sweep.sent`` adds ``payout`` (``txid``, ``address``, ``amount``) -- everything
+    needed to verify a payment on chain independently. Absent fields are ``None``.
     """
 
     id: str = ""
@@ -74,6 +78,17 @@ class InvoiceEventData:
     amount_received: str = "0"
     address: str = ""
     paid_at: Optional[str] = None
+    #: Lower-cased asset symbol (``btc``, ``usdc``...), when present.
+    asset: Optional[str] = None
+    #: EVM chain, ``solana`` or ``tron``; ``None`` for UTXO coins.
+    chain: Optional[str] = None
+    #: Incoming transfers: dicts with ``txid``, ``confirmations``, ``amount``, ``explorer_url``.
+    payments: Tuple[Mapping[str, Any], ...] = ()
+    confirmations_required: Optional[int] = None
+    #: Lowest confirmation count among ``payments`` when the event was queued.
+    confirmations: Optional[int] = None
+    #: ``sweep.sent`` only: ``{"txid", "address", "amount"}`` of the payout to you.
+    payout: Optional[Mapping[str, Any]] = None
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
     @classmethod
@@ -86,6 +101,12 @@ class InvoiceEventData:
             amount_received=_money(data, "amount_received"),
             address=_str(data, "address"),
             paid_at=_opt_str(data, "paid_at"),
+            asset=_opt_str(data, "asset"),
+            chain=_opt_str(data, "chain"),
+            payments=tuple(dict(p) for p in (data.get("payments") or []) if isinstance(p, Mapping)),
+            confirmations_required=_opt_int(data, "confirmations_required"),
+            confirmations=_opt_int(data, "confirmations"),
+            payout=dict(data["payout"]) if isinstance(data.get("payout"), Mapping) else None,
             raw=dict(data),
         )
 
@@ -240,12 +261,25 @@ def normalise_secrets(secrets: SecretsInput) -> List[bytes]:
 def parse_signature_header(header: Optional[str]) -> Tuple[Optional[int], List[str]]:
     """Split ``t=<unix>,v1=<hex>`` into its timestamp and its signature candidates.
 
-    Returns ``(None, [])`` for anything malformed.  More than one ``v1=`` is tolerated so
+    Returns ``(None, [])`` for anything malformed.  ``t`` must be ASCII digits only (no
+    sign, no whitespace inside, no underscores).  More than one ``v1=`` is tolerated so
     a future multi-signature roll-out does not break an older SDK.
+    """
+    raw_timestamp, signatures = _split_signature_header(header)
+    if raw_timestamp is None:
+        return (None, [])
+    return (int(raw_timestamp), signatures)
+
+
+def _split_signature_header(header: Optional[str]) -> Tuple[Optional[str], List[str]]:
+    """Like :func:`parse_signature_header`, but ``t`` is returned as the RAW header text.
+
+    The raw text (not a re-formatted int) is what goes into the HMAC: the server signed
+    the exact characters it sent.
     """
     if not header or not isinstance(header, str):
         return (None, [])
-    timestamp: Optional[int] = None
+    raw_timestamp: Optional[str] = None
     signatures: List[str] = []
     for part in header.split(","):
         piece = part.strip()
@@ -254,14 +288,17 @@ def parse_signature_header(header: Optional[str]) -> Tuple[Optional[int], List[s
         key, _, value = piece.partition("=")
         key = key.strip()
         value = value.strip()
-        if key == "t" and timestamp is None:
-            try:
-                timestamp = int(value)
-            except ValueError:
+        if key == "t" and raw_timestamp is None:
+            # ASCII digits only: int() would also accept "+1", "-1", "1_0" and non-ASCII digits.
+            if not _ASCII_DIGITS.fullmatch(value):
                 return (None, [])
+            raw_timestamp = value
         elif key == "v1" and value:
             signatures.append(value.lower())
-    return (timestamp, signatures)
+    return (raw_timestamp, signatures)
+
+
+_ASCII_DIGITS = re.compile(r"[0-9]+")
 
 
 def compute_signature(raw_body: BodyInput, timestamp: Union[int, str], secret: Union[str, bytes]) -> str:
@@ -288,7 +325,8 @@ def verify_webhook(
     :param raw_body: The RAW body bytes, exactly as received.  Never re-serialised JSON.
     :param signature_header: The ``X-Receivify-Signature`` value.
     :param secrets: The current secret, or -- during a rotation -- ``[current, previous]``.
-    :param tolerance_seconds: Replay window applied to ``t``.  ``None`` disables it.
+    :param tolerance_seconds: Replay window applied to ``t``, in seconds.  ``0`` or ``None``
+        disables it (as do negative values), matching the other Receivify SDKs.
     :param now: Unix seconds, for tests.  Defaults to the wall clock.
 
     Never raises for a bad signature; it returns ``False``.  Use :func:`parse_webhook`
@@ -297,18 +335,19 @@ def verify_webhook(
     keys = normalise_secrets(secrets)
     if not keys:
         return False
-    timestamp, candidates = parse_signature_header(signature_header)
-    if timestamp is None or not candidates:
+    raw_timestamp, candidates = _split_signature_header(signature_header)
+    if raw_timestamp is None or not candidates:
         return False
 
-    if tolerance_seconds is not None and tolerance_seconds >= 0:
+    if tolerance_seconds is not None and tolerance_seconds > 0:
         current = int(time.time()) if now is None else int(now)
         # abs(): a receiver whose clock runs slightly fast must not reject live traffic.
-        if abs(current - timestamp) > int(tolerance_seconds):
+        if abs(current - int(raw_timestamp)) > int(tolerance_seconds):
             return False
 
     body = _as_bytes(raw_body)
-    signed_payload = "{}.".format(timestamp).encode("utf-8") + body
+    # The RAW `t` text, never a re-formatted int: "t=0123" was signed as "0123.".
+    signed_payload = raw_timestamp.encode("ascii") + b"." + body
 
     matched = False
     for key in keys:

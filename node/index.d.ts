@@ -68,14 +68,26 @@ export type ErrorCode =
   | 'not_enabled'
   | 'no_target'
   | 'invalid_token'
+  | 'payout_address_mismatch'
   | 'unauthorized'
   | 'bad_signature'
+  | 'totp_required'
+  | 'totp_invalid'
+  | 'email_code_required'
+  | 'email_code_invalid'
+  | 'telegram_code_required'
+  | 'telegram_code_invalid'
+  | 'email_unverified'
   | 'signup_disabled'
+  | 'customer_emails_locked'
+  | 'not_available'
   | 'not_found'
   | 'already_exists'
   | 'already_enabled'
   | 'not_allowed'
+  | 'payout_address_missing'
   | 'rate_limited'
+  | 'totp_locked'
   | 'internal'
   | 'upstream_error'
   | 'rate_unavailable';
@@ -158,7 +170,7 @@ export type InvoiceStatus = Open<
   'pending' | 'partial' | 'confirming' | 'paid' | 'swept' | 'expired' | 'partial_expired' | 'cancelled' | 'failed'
 >;
 
-export type Provider = Open<'bitcoind' | 'btcpay' | 'evm' | 'solana' | 'tron'>;
+export type Provider = Open<'bitcoind' | 'utxo' | 'evm' | 'solana' | 'tron'>;
 
 /** The invoice, identical on create, retrieve, list and cancel. */
 export interface Invoice {
@@ -177,7 +189,7 @@ export interface Invoice {
   /** A DECIMAL string like `"25.00"` — display information only. Never settle against it. */
   amount_fiat: DecimalString | null;
   fiat_currency: string | null;
-  /** The EVM chain, `solana`/`tron`, or `null` for BTC and BTCPay-settled coins. */
+  /** The EVM chain, `solana`/`tron`, or `null` for BTC and other UTXO-provider coins. */
   chain: string | null;
   provider: Provider | null;
   /** The deposit address. Send exactly this asset on exactly this chain. */
@@ -189,6 +201,10 @@ export interface Invoice {
   /** Always an object, never null — an omitted `metadata` comes back as `{}`. */
   metadata: Record<string, unknown>;
   checkout_url: string;
+  /** Where the hosted checkout sends the payer after `paid`, or `null`. */
+  return_url?: string | null;
+  /** Where the hosted checkout sends the payer after expiry / cancellation, or `null`. */
+  cancel_url?: string | null;
   /** Decimal places of this asset — the divisor for `amount_expected`. Per-token on EVM. */
   decimals?: number;
   /** `amount_expected` already divided by `10 ** decimals`, as a decimal STRING. Display only. */
@@ -225,6 +241,13 @@ export interface InvoiceCreateParams {
   reference?: string;
   /** Per-invoice webhook target, in addition to every account-level endpoint. https in production. */
   callback_url?: string;
+  /**
+   * Where the hosted checkout sends the payer once the invoice is `paid` (Back to store button +
+   * a cancellable 3-second auto-redirect). https only, max 2048 chars; your query string is kept.
+   */
+  return_url?: string;
+  /** Where the hosted checkout sends the payer if the invoice expires or is cancelled. Same rules. */
+  cancel_url?: string;
   metadata?: Record<string, unknown>;
   /**
    * `true` grosses the amount up so the payer covers the commission and you receive the amount
@@ -232,6 +255,13 @@ export interface InvoiceCreateParams {
    * is not the same as `false`. Must be a real boolean; a string is `400 bad_request`.
    */
   add_fee_ontop?: boolean;
+  /**
+   * Your customer's email. Receivify emails them for you (awaiting payment, partial, receipt,
+   * expired). Needs customer emails unlocked on the account, else `403 customer_emails_locked`.
+   */
+  customer_email?: string;
+  /** `false` stores `customer_email` without emailing it (needs no unlock). Defaults to `true`. */
+  notify?: boolean;
 }
 
 export interface InvoiceListParams extends PageParams {
@@ -273,7 +303,7 @@ export interface Forward {
   /** Exactly as you supplied it at create time, lower-cased — not the canonical form. */
   ticker: string;
   provider: Provider;
-  /** `null` for `btc` and the BTCPay-settled coins. */
+  /** `null` for `btc` and the other UTXO-provider coins. */
   chain: string | null;
   /** The deposit address to hand to payers. */
   address: string;
@@ -288,7 +318,7 @@ export interface Forward {
    */
   min_forward: DecimalString;
   status: ForwardStatus;
-  /** `null` for every permanent address; a timestamp only for single-session BTCPay coins. */
+  /** `null` for every permanent address; a timestamp only for single-session UTXO coins. */
   expires_at: Timestamp | null;
   created_at: Timestamp;
   /** `null` on any forward that has never been patched. */
@@ -596,6 +626,118 @@ export interface PayoutStageAck {
   message: string;
 }
 
+/* -- Mass payouts -- */
+
+export type PayoutBatchStatus = Open<
+  'pending' | 'funded' | 'sending' | 'sent' | 'partial' | 'failed' | 'cancelled' | 'expired'
+>;
+
+export interface PayoutBatchItemInput {
+  address: string;
+  /** **A decimal string** in the coin's own units, e.g. `"0.01"`. Never a JSON number. */
+  amount: DecimalString;
+  /** Required only for multi-chain assets. */
+  chain?: string | null;
+  /** Echoed back on the item, for reconciling against your own rows. Max 120 chars. */
+  reference?: string;
+}
+
+export interface PayoutBatchCreateParams {
+  /** The coin every item is paid in. One asset per batch. */
+  asset: string;
+  /** EVM assets only: the chain the batch is funded and sent on. Required when the asset exists on more than one network; see `listPayoutBatchChains()`. */
+  chain?: string | null;
+  /** Your business key, unique per merchant: a repeat returns the EXISTING batch (HTTP 200). */
+  reference?: string;
+  /** 1–500 destinations. Validation is all-or-nothing. */
+  items: PayoutBatchItemInput[];
+}
+
+export interface PayoutBatchItem {
+  id: string;
+  address: string;
+  chain: string | null;
+  /** Base units, as an integer string. */
+  amount: string;
+  amount_decimal: DecimalString;
+  reference: string | null;
+  status: Open<'pending' | 'sending' | 'verifying' | 'sent' | 'failed' | 'cancelled'>;
+  txid: string | null;
+  error: string | null;
+}
+
+export interface PayoutBatchLeftover {
+  status: Open<'waiting' | 'verifying' | 'returned' | 'no_destination' | 'dust'> | null;
+  returns: Array<{ asset: string; amount: string | null; txid: string | null; destination: string | null }>;
+}
+
+/** A recorded mass payout. Creating one broadcasts nothing: fund `funding_address`, the worker sends. */
+export interface PayoutBatch {
+  id: string;
+  asset: string;
+  reference: string | null;
+  status: PayoutBatchStatus;
+  /** Why the batch is in its status when that needs saying (today: `expired`). */
+  status_reason: string | null;
+  /** Send `funding_required` (plus `funding_gas_required` of the chain's gas coin, for tokens) here. */
+  funding_address: string | null;
+  /** Base units, as an integer string. */
+  funding_required: string | null;
+  funding_required_decimal: DecimalString | null;
+  /** Token batches only: the native gas coin needed on top, in base units. */
+  funding_gas_required: string | null;
+  funded_at: Timestamp | null;
+  /** An unfunded batch is closed as `expired` after this. Null once it has left `pending`. */
+  funding_expires_at: Timestamp | null;
+  chain: string | null;
+  /** EVM batches: the network spelled out (label, native coin vs token, token contract). `null` otherwise. */
+  network: { chain: string; label: string; kind: 'native' | 'token'; native_asset: string | null; token_contract: string | null } | null;
+  /** The coin `funding_gas_required` is paid in. `null` when no gas coin is needed. */
+  funding_gas_asset: string | null;
+  funding_gas_required_decimal: DecimalString | null;
+  /** Present (and true) only on a testnet batch. */
+  testnet?: boolean;
+  txid: string | null;
+  /** Present once a finished EVM batch's leftover went back to your payout address. */
+  leftover?: PayoutBatchLeftover;
+  count: number;
+  /** Base units, as an integer string. */
+  total: string;
+  total_decimal: DecimalString;
+  /** Item count per item status. */
+  tally: Record<string, number>;
+  items: PayoutBatchItem[];
+  created_at: Timestamp;
+  updated_at: Timestamp | null;
+}
+
+export interface PayoutBatchChain {
+  chain: string;
+  /** Human name of the network, e.g. `Polygon`. */
+  label: string;
+  /** Per asset: the network's own coin (`native`) or a contract on it (`token`). */
+  kinds: Record<string, 'native' | 'token'>;
+  /** Present (and true) only on a test network enabled for your account. */
+  testnet?: boolean;
+  assets: string[];
+}
+
+export interface PayoutBatchCreateOptions extends RequestOptions {
+  /** Validate and total the batch without creating it (`?dry_run=1`). */
+  dryRun?: boolean;
+}
+
+/* -- Fees, account, payout status (shapes are rich and evolve additively; typed loosely) -- */
+
+export interface NetworkFeeParams {
+  /** Exact chain id, e.g. `bitcoin`, `base`, `tron`. */
+  chain?: string;
+  /** Selects every chain that carries this asset, e.g. `usdt`. */
+  asset?: string;
+  /** A forwarding ticker, e.g. `usdt_tron`. */
+  ticker?: string;
+}
+
 export interface Settings {
   display_currency: string;
   email: string;
@@ -719,9 +861,28 @@ export const EVENTS: readonly string[];
 export const SIGNATURE_HEADER: 'X-Receivify-Signature';
 export const DEFAULT_TOLERANCE_SECONDS: 300;
 
+/** One incoming on-chain transfer to an invoice (`InvoiceEventData.payments`). */
+export interface InvoiceEventPayment {
+  txid: string;
+  /** Capped at `confirmations_required`; `null` on a finality chain. */
+  confirmations: number | null;
+  explorer_url: string | null;
+  amount?: BaseUnits | null;
+  seen_at?: Timestamp | null;
+}
+
+/** `sweep.sent` only: the forward of your net amount to your payout address. */
+export interface InvoicePayout {
+  /** `null` when the send has no single on-chain hash yet (a batched payout). */
+  txid: string | null;
+  address: string | null;
+  amount: BaseUnits | null;
+}
+
 /**
- * `data` for `invoice.*`, `sweep.sent` and `test`. A deliberately narrow projection — it carries
- * NO `asset` or `chain`, so a multi-coin merchant must call `getInvoice(id)` to learn the coin.
+ * `data` for `invoice.*`, `sweep.sent` and `test`. A deliberately narrow projection. Events for a
+ * real invoice also carry the ADDITIVE fields below — everything needed to verify a payment on
+ * chain independently (look up each `payments[].txid`, check it pays `address` >= `amount_expected`).
  */
 export interface InvoiceEventData {
   id: string;
@@ -731,6 +892,23 @@ export interface InvoiceEventData {
   amount_received: BaseUnits;
   address: string;
   paid_at: Timestamp | null;
+  /** Storefront orders only: where the order was placed, `web` or `telegram`. */
+  channel?: string | null;
+  /** Storefront orders only: `storefront`, `product`, and `channel` for non-web sales. */
+  metadata?: Record<string, unknown>;
+  /** Lower-cased asset symbol (`btc`, `usdc`, …). */
+  asset?: string;
+  /** The EVM chain, or `solana` / `tron`; `null` for UTXO coins. */
+  chain?: string | null;
+  decimals?: number;
+  amount_decimal?: string;
+  /** Incoming transfers seen so far, oldest first (at most 10). */
+  payments?: InvoiceEventPayment[];
+  confirmations_required?: number | null;
+  /** The lowest confirmation count among `payments` when the event was queued. */
+  confirmations?: number | null;
+  /** `sweep.sent` only. */
+  payout?: InvoicePayout;
   [key: string]: unknown;
 }
 
@@ -978,6 +1156,8 @@ export class Receivify {
   /* -- Catalogue (public) -- */
   listTickers(opts?: RequestOptions): Promise<ListEnvelope<Ticker>>;
   listAssets(opts?: RequestOptions): Promise<ListEnvelope<Asset>>;
+  /** Advisory network fees per chain. Never a fabricated `0`; one finite page. */
+  estimateNetworkFees(params?: NetworkFeeParams, opts?: RequestOptions): Promise<ListEnvelope<Record<string, unknown>>>;
 
   /* -- Webhooks -- */
   listWebhookEndpoints(params?: PageParams, opts?: RequestOptions): Promise<ListEnvelope<WebhookEndpoint>>;
@@ -1037,6 +1217,19 @@ export class Receivify {
   /** Staged and timelocked. Nothing goes live inline unless the deployment is `instant`. */
   stagePayoutChanges(addresses: Record<string, string>, opts?: RequestOptions): Promise<PayoutStageAck>;
   cancelPayoutChange(id: string, opts?: RequestOptions): Promise<CancelledAck>;
+  /** Per network: `set`, `missing` or `pending_change`. Read-only by design — no key can repoint payouts. */
+  getPayoutStatus(opts?: RequestOptions): Promise<Record<string, unknown>>;
+  /** What the account has unlocked, plus live health. Cached ~60s per key. */
+  getAccount(opts?: RequestOptions): Promise<Record<string, unknown>>;
+  /** The rate an invoice created now would be quoted, month-to-date volume, and the next tier. */
+  getFeeTier(opts?: RequestOptions): Promise<Record<string, unknown>>;
+
+  /* -- Mass payouts -- */
+  /** Records (never broadcasts) a batch. 201 = created; 200 = that `reference` already existed. */
+  createPayoutBatch(params: PayoutBatchCreateParams, opts?: PayoutBatchCreateOptions): Promise<PayoutBatch>;
+  listPayoutBatches(params?: PageParams, opts?: RequestOptions): Promise<ListEnvelope<PayoutBatch>>;
+  payoutBatches(params?: PageParams, opts?: RequestOptions): AsyncGenerator<PayoutBatch>;
+  listPayoutBatchChains(opts?: RequestOptions): Promise<ListEnvelope<PayoutBatchChain>>;
 
   /* -- System -- */
   /** Returns the `Health` body on both 200 and 503 — its 503 is not an `{error, detail}`. */

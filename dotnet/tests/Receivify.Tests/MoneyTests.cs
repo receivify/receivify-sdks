@@ -88,7 +88,9 @@ internal static class MoneyTests
 
         await Test.RunAsync("the frozen registry matches the spec", () =>
         {
-            Test.AreEqual(23, ErrorCodes.All.Count, "twenty-three codes");
+            Test.AreEqual(35, ErrorCodes.All.Count, "thirty-five codes");
+            Test.IsTrue(ErrorCodes.IsKnown("payout_address_missing"), "payout_address_missing is known");
+            Test.IsTrue(ErrorCodes.IsKnown("payout_address_mismatch"), "payout_address_mismatch is known");
             Test.IsTrue(ErrorCodes.IsKnown("bad_ticker"), "a known code");
             Test.IsFalse(ErrorCodes.IsKnown("teapot_unavailable"), "a future code is not known yet");
             Test.IsTrue(ErrorCodes.IsRetryable("upstream_error"), "upstream_error is retryable");

@@ -11,9 +11,6 @@ The official Ruby client for [Receivify](https://receivify.io), the crypto payme
 
 ## Install
 
-> The RubyGems package is coming soon. Until it's published, use the "install from source" steps
-> below; the `gem` line and `Gemfile` entry work as soon as it's live.
-
 ```bash
 gem install receivify
 ```
@@ -30,7 +27,7 @@ To install from source:
 git clone https://github.com/receivify/receivify-sdks.git
 cd receivify-sdks/ruby
 gem build receivify.gemspec
-gem install ./receivify-1.0.0.gem
+gem install ./receivify-1.1.0.gem
 ```
 
 In a `Gemfile` you can point at the source instead:
@@ -301,6 +298,13 @@ end
 | `RateLimitedError` | `rate_limited` | 429 |
 | `InternalError` / `UpstreamError` / `RateUnavailableError` | `internal` / `upstream_error` / `rate_unavailable` | 500 / 502 / 503 |
 
+Codes that share a class (branch on `e.code` to tell them apart): `payout_address_mismatch` raises
+`BadDestinationError` (400); `payout_address_missing` raises `NotAllowedError` (409); `totp_required`,
+`email_code_required` and `telegram_code_required` raise `UnauthorizedError` (401); `totp_invalid`,
+`email_code_invalid` and `telegram_code_invalid` raise `InvalidCodeError` (401); `totp_locked` raises
+`RateLimitedError` (429); `email_unverified`, `customer_emails_locked` and `not_available` raise
+`Receivify::APIError` (403).
+
 Other errors, all under `Receivify::Error`:
 
 - `Receivify::TransportError` (and `Receivify::TimeoutError`): the request got no response at all.
@@ -419,18 +423,19 @@ docker run --rm -v "$PWD":/sdk -w /sdk ruby:3.3-slim ruby -Ilib -Itest test/run_
 
 ---
 
+## Account overview
+
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
+
+```ruby
+account = client.get_account   # Hash: what the account has unlocked + live health
+```
+
 ## Links
 
 - Website: https://receivify.io
 - API documentation: https://receivify.io/docs
-
-## Example projects
-
-Complete, runnable shops using this SDK (create an invoice, redirect to checkout, verify the signed webhook, mark the order paid), with comments explaining every step:
-
-- **Sinatra (with a Rails snippet)**: [`examples/ruby-sinatra`](../examples/ruby-sinatra)
-
-All examples: [`examples/`](../examples).
+- Terms of service: https://receivify.io/terms
 
 ## License
 

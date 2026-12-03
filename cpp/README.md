@@ -397,6 +397,13 @@ ReceivifyError
                             rate_limit_remaining()
 ```
 
+Some codes share the closest existing type (branch on `code()` to tell them apart):
+`payout_address_mismatch` throws `BadDestinationError`; `payout_address_missing` throws
+`NotAllowedError`; `totp_required`, `email_code_required` and `telegram_code_required` throw
+`UnauthorizedError`; `totp_invalid`, `email_code_invalid` and `telegram_code_invalid` throw
+`InvalidCodeError`; `totp_locked` throws `RateLimitedError`; `email_unverified`,
+`customer_emails_locked` and `not_available` throw plain `ApiError`.
+
 Catch specifically, or generically. **Order your catch blocks most-derived first.**
 
 ```cpp
@@ -584,9 +591,19 @@ your project.
 
 ---
 
-## Example projects
+## Account overview
 
-Runnable C++ programs are in [`examples/`](examples). For full web-shop examples in other languages (the same create-invoice, checkout, verify-webhook flow), see [`../examples`](../examples).
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
+
+```cpp
+auto account = client->get_account();   // receivify::Json: what the account has unlocked + live health
+```
+
+## Links
+
+- Website: https://receivify.io
+- Documentation and API reference: https://receivify.io/docs
+- Terms of service: https://receivify.io/terms
 
 ## License
 

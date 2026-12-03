@@ -174,6 +174,20 @@ public sealed record InvoiceCreateRequest
     [JsonPropertyName("add_fee_ontop")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AddFeeOntop { get; init; }
+
+    /// <summary>
+    /// Your customer's email: Receivify emails them for you (awaiting payment, partial, receipt,
+    /// expired). Needs customer emails unlocked on the account, otherwise
+    /// <c>403 customer_emails_locked</c>.
+    /// </summary>
+    [JsonPropertyName("customer_email")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CustomerEmail { get; init; }
+
+    /// <summary><c>false</c> stores <c>CustomerEmail</c> without emailing it. <c>null</c> (omitted) means <c>true</c>.</summary>
+    [JsonPropertyName("notify")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Notify { get; init; }
 }
 
 /// <summary>

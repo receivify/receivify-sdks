@@ -144,12 +144,32 @@ pub enum ErrorCode {
     NoTarget,
     /// 400 — a single-use confirmation token is invalid, expired, or already spent.
     InvalidToken,
+    /// 400 — the payout address on file for this asset is not an address on that network.
+    PayoutAddressMismatch,
     /// 401 — missing, malformed, revoked or unknown API key.
     Unauthorized,
     /// 401 — an inbound provider webhook failed HMAC verification.
     BadSignature,
+    /// 401 — two-factor is on: this action needs a current authenticator code.
+    TotpRequired,
+    /// 401 — the authenticator code is wrong, or has already been used.
+    TotpInvalid,
+    /// 401 — confirm the change with the code just emailed to the account address.
+    EmailCodeRequired,
+    /// 401 — the emailed code is wrong, expired, or already used.
+    EmailCodeInvalid,
+    /// 401 — confirm the change with the code just sent to the linked Telegram chat.
+    TelegramCodeRequired,
+    /// 401 — the Telegram code is wrong, expired, or already used.
+    TelegramCodeInvalid,
+    /// 403 — a session opened by signup cannot do this until the email is verified.
+    EmailUnverified,
     /// 403 — self-serve signup is turned off on this deployment.
     SignupDisabled,
+    /// 403 — `customer_email` was supplied but customer emails are not unlocked.
+    CustomerEmailsLocked,
+    /// 403 — the service is not available to this caller.
+    NotAvailable,
     /// 404 — no such resource, or it does not belong to the caller.
     NotFound,
     /// 409 — a resource with that unique identity already exists.
@@ -158,8 +178,12 @@ pub enum ErrorCode {
     AlreadyEnabled,
     /// 409 — the resource exists but its state forbids this action.
     NotAllowed,
+    /// 409 — no active payout address for this asset on this network; the invoice is refused.
+    PayoutAddressMissing,
     /// 429 — rate limit exceeded.
     RateLimited,
+    /// 429 — too many wrong authenticator codes: two-factor is locked for 15 minutes.
+    TotpLocked,
     /// 500 — an unhandled server error. Safe to retry.
     Internal,
     /// 502 — a node or payment provider we depend on failed. Retryable.
@@ -173,7 +197,7 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// Every known code, in the spec's order.
-    pub const ALL: [ErrorCode; 23] = [
+    pub const ALL: [ErrorCode; 35] = [
         ErrorCode::BadRequest,
         ErrorCode::BadTicker,
         ErrorCode::BadDestination,
@@ -186,14 +210,26 @@ impl ErrorCode {
         ErrorCode::NotEnabled,
         ErrorCode::NoTarget,
         ErrorCode::InvalidToken,
+        ErrorCode::PayoutAddressMismatch,
         ErrorCode::Unauthorized,
         ErrorCode::BadSignature,
+        ErrorCode::TotpRequired,
+        ErrorCode::TotpInvalid,
+        ErrorCode::EmailCodeRequired,
+        ErrorCode::EmailCodeInvalid,
+        ErrorCode::TelegramCodeRequired,
+        ErrorCode::TelegramCodeInvalid,
+        ErrorCode::EmailUnverified,
         ErrorCode::SignupDisabled,
+        ErrorCode::CustomerEmailsLocked,
+        ErrorCode::NotAvailable,
         ErrorCode::NotFound,
         ErrorCode::AlreadyExists,
         ErrorCode::AlreadyEnabled,
         ErrorCode::NotAllowed,
+        ErrorCode::PayoutAddressMissing,
         ErrorCode::RateLimited,
+        ErrorCode::TotpLocked,
         ErrorCode::Internal,
         ErrorCode::UpstreamError,
         ErrorCode::RateUnavailable,
@@ -223,14 +259,26 @@ impl ErrorCode {
             ErrorCode::NotEnabled => "not_enabled",
             ErrorCode::NoTarget => "no_target",
             ErrorCode::InvalidToken => "invalid_token",
+            ErrorCode::PayoutAddressMismatch => "payout_address_mismatch",
             ErrorCode::Unauthorized => "unauthorized",
             ErrorCode::BadSignature => "bad_signature",
+            ErrorCode::TotpRequired => "totp_required",
+            ErrorCode::TotpInvalid => "totp_invalid",
+            ErrorCode::EmailCodeRequired => "email_code_required",
+            ErrorCode::EmailCodeInvalid => "email_code_invalid",
+            ErrorCode::TelegramCodeRequired => "telegram_code_required",
+            ErrorCode::TelegramCodeInvalid => "telegram_code_invalid",
+            ErrorCode::EmailUnverified => "email_unverified",
             ErrorCode::SignupDisabled => "signup_disabled",
+            ErrorCode::CustomerEmailsLocked => "customer_emails_locked",
+            ErrorCode::NotAvailable => "not_available",
             ErrorCode::NotFound => "not_found",
             ErrorCode::AlreadyExists => "already_exists",
             ErrorCode::AlreadyEnabled => "already_enabled",
             ErrorCode::NotAllowed => "not_allowed",
+            ErrorCode::PayoutAddressMissing => "payout_address_missing",
             ErrorCode::RateLimited => "rate_limited",
+            ErrorCode::TotpLocked => "totp_locked",
             ErrorCode::Internal => "internal",
             ErrorCode::UpstreamError => "upstream_error",
             ErrorCode::RateUnavailable => "rate_unavailable",

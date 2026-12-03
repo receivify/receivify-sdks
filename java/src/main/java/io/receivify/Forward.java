@@ -38,7 +38,7 @@ public class Forward extends ReceivifyObject {
         return string("provider");
     }
 
-    /** @return the chain, or {@code null} for btc and the BTCPay-settled coins */
+    /** @return the chain, or {@code null} for btc and the other UTXO-provider coins */
     public String getChain() {
         return string("chain");
     }
@@ -78,7 +78,7 @@ public class Forward extends ReceivifyObject {
         return stringOr("status", "");
     }
 
-    /** @return {@code null} for permanent addresses; set only for single-session BTCPay coins */
+    /** @return {@code null} for permanent addresses; set only for single-session UTXO coins */
     public Instant getExpiresAt() {
         return instant("expires_at");
     }

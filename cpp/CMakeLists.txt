@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(receivify-cpp
-  VERSION 1.0.0
+  VERSION 1.1.0
   DESCRIPTION "Official Receivify C++ SDK"
   LANGUAGES CXX)
 

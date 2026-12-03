@@ -120,6 +120,45 @@ class SignatureVerificationTests(unittest.TestCase):
         header = "t={},v1={},v1={}".format(self.now, "00" * 32, good)
         self.assertTrue(verify_webhook(RAW_BODY, header, [CURRENT], now=self.now))
 
+    def test_the_raw_t_text_is_what_gets_signed(self):
+        # "t=0<now>" was signed as "0<now>." -- re-formatting the int would drop the zero.
+        raw_t = "0{}".format(self.now)
+        header = header_for(RAW_BODY, CURRENT, raw_t)
+        self.assertTrue(verify_webhook(RAW_BODY, header, [CURRENT], now=self.now))
+        # ...and a signature over "<now>." does not verify when the header says "0<now>".
+        resigned = "t={},v1={}".format(raw_t, header_for(RAW_BODY, CURRENT, self.now).split("v1=")[1])
+        self.assertFalse(verify_webhook(RAW_BODY, resigned, [CURRENT], now=self.now))
+
+    def test_t_must_be_ascii_digits_only(self):
+        # int() accepts every one of these; the other SDKs reject them, so this one must too.
+        for raw_t in (
+            "+{}".format(self.now),
+            "-1",
+            "{}_0".format(self.now),
+            "١٢٣",  # Arabic-Indic digits
+            "1 2",
+            "1.0",
+        ):
+            header = header_for(RAW_BODY, CURRENT, raw_t)
+            self.assertFalse(
+                verify_webhook(RAW_BODY, header, [CURRENT], tolerance_seconds=None, now=self.now), raw_t
+            )
+            self.assertEqual((None, []), parse_signature_header(header), raw_t)
+
+    def test_parse_signature_header_still_returns_an_int_timestamp(self):
+        timestamp, signatures = parse_signature_header("t=0{},v1=ab".format(self.now))
+        self.assertEqual(self.now, timestamp)
+        self.assertEqual(["ab"], signatures)
+
+    def test_a_zero_tolerance_disables_the_replay_window(self):
+        header = header_for(RAW_BODY, CURRENT, self.now - 86400)
+        self.assertTrue(verify_webhook(RAW_BODY, header, [CURRENT], tolerance_seconds=0, now=self.now))
+        self.assertTrue(verify_webhook(RAW_BODY, header, [CURRENT], tolerance_seconds=None, now=self.now))
+        self.assertTrue(verify_webhook(RAW_BODY, header, [CURRENT], tolerance_seconds=-5, now=self.now))
+        self.assertFalse(verify_webhook(RAW_BODY, header, [CURRENT], tolerance_seconds=1, now=self.now))
+        event = parse_webhook(RAW_BODY, header, [CURRENT], tolerance_seconds=0, now=self.now)
+        self.assertEqual("invoice.paid", event.event)
+
     def test_compute_signature_matches_the_documented_scheme(self):
         expected = hmac.new(
             CURRENT.encode("utf-8"), b"1780000000." + RAW_BODY, hashlib.sha256

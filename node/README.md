@@ -1,23 +1,21 @@
 # receivify — official Node.js SDK
 
-Invoices, forwarding addresses, payment links and signed webhooks for the
+[![npm](https://img.shields.io/npm/v/receivify.svg)](https://www.npmjs.com/package/receivify)
+[![node](https://img.shields.io/node/v/receivify.svg)](https://www.npmjs.com/package/receivify)
+[![license](https://img.shields.io/npm/l/receivify.svg)](./LICENSE)
+[![zero dependencies](https://img.shields.io/badge/dependencies-0-a3e635.svg)](./package.json)
+
+Invoices, forwarding addresses, payment links, mass payouts and signed webhooks for the
 [Receivify](https://receivify.io) crypto payment gateway.
 
 - **Zero runtime dependencies.** Native `fetch` and `node:crypto`, nothing else.
-- **Node >= 18.** ESM, with hand-written TypeScript declarations.
+- **Node >= 18.** ESM, with hand-written TypeScript declarations. CommonJS `require('receivify')`
+  works on Node >= 20.19 / 22.12 (native `require(esm)`); on older Node use `await import('receivify')`.
 - **Generated from the frozen `openapi.yaml` contract**, by hand, so the doc comments say what the
   code actually does rather than what it ideally should.
 
 ```bash
 npm install receivify
-```
-
-Or, from this repository (pnpm can install a subfolder straight from GitHub):
-
-```bash
-pnpm add github:receivify/receivify-sdks#path:/node
-# npm: clone the repo, then
-npm install ./receivify-sdks/node
 ```
 
 ---
@@ -203,6 +201,43 @@ live answer — then drop the old secret.
 
 ---
 
+## Mass payouts
+
+Pay up to 500 destinations in one request — affiliates, contractors, marketplace sellers.
+**Creating a batch broadcasts nothing.** It is validated (all-or-nothing), priced and recorded;
+you fund its `funding_address` and Receivify sends every item.
+
+```js
+const batch = {
+  asset: 'usdc',
+  chain: 'base',                       // REQUIRED when the asset exists on several networks: see listPayoutBatchChains()
+  reference: 'payroll-2026-10',        // a repeat returns the EXISTING batch (HTTP 200)
+  items: [
+    { address: '0xC4A7…45Ea', amount: '250.00', reference: 'alice' },  // amounts are STRINGS
+    { address: '0x103F…637d', amount: '120.50', reference: 'bob' },
+  ],
+};
+
+// Optional: validate and see the totals first. Nothing is written.
+const preview = await rcv.createPayoutBatch(batch, { dryRun: true });
+
+const created = await rcv.createPayoutBatch(batch);
+
+console.log(`Send ${created.funding_required_decimal} USDC to ${created.funding_address}`);
+if (created.funding_gas_required) console.log('…plus gas (base units):', created.funding_gas_required);
+
+for await (const b of rcv.payoutBatches()) console.log(b.id, b.status, b.tally);
+```
+
+When every item is mined, whatever is left at the funding address (fee margin, over-funding) is
+returned to your own payout address for that coin — see `batch.leftover`. An unfunded batch
+expires after `funding_expires_at`; nothing is ever sent from an expired batch.
+
+Also new in 1.1: `estimateNetworkFees({ chain })` (public, advisory network fees),
+`getFeeTier()`, `getAccount()` and `getPayoutStatus()` (read-only by design).
+
+---
+
 ## Lists and auto-pagination
 
 Every list endpoint returns `{ data, has_more, next_cursor }`. `has_more` is a fact: the query reads
@@ -274,6 +309,17 @@ try {
 | `NotEnabledError` | `not_enabled` | `UpstreamError` | `upstream_error` |
 | `NoTargetError` | `no_target` | `RateUnavailableError` | `rate_unavailable` |
 | `InvalidTokenError` | `invalid_token` | | |
+
+Codes that share a class (branch on `err.code` to tell them apart):
+
+| code | class |
+| --- | --- |
+| `payout_address_mismatch` | `BadDestinationError` |
+| `payout_address_missing` | `NotAllowedError` |
+| `totp_required`, `email_code_required`, `telegram_code_required` | `UnauthorizedError` |
+| `totp_invalid`, `email_code_invalid`, `telegram_code_invalid` | `InvalidCodeError` |
+| `totp_locked` | `RateLimitedError` |
+| `email_unverified`, `customer_emails_locked`, `not_available` | `ReceivifyApiError` |
 
 Transport failures and timeouts raise `ReceivifyConnectionError`. Webhook failures raise
 `ReceivifyWebhookError` with a machine-readable `reason`. Everything extends `ReceivifyError`.
@@ -365,13 +411,15 @@ additive release still type-checks. Keep a default branch.
 ### CommonJS
 
 The package is ESM-only, because a dual build would mean shipping the crypto and HTTP code twice.
-On Node 22.12+ (and 20.19+) `require()` loads it natively:
+Its `exports` map has no `require` condition and there is no CommonJS build. On Node 22.12+
+(and 20.19+) `require()` loads the ESM entry natively:
 
 ```js
 const { Receivify } = require('receivify');
 ```
 
-On older Node, use a dynamic import:
+On older Node (18, and 20 before 20.19) `require('receivify')` throws `ERR_REQUIRE_ESM`; use a
+dynamic import:
 
 ```js
 const { Receivify } = await import('receivify');
@@ -382,10 +430,11 @@ const { Receivify } = await import('receivify');
 ## Not modelled on purpose
 
 `/api/admin/**` (operator console, shapes may change without notice), `/api/auth/**` (browser
-session bootstrap), `POST /api/v1/btcpay/webhook` (an inbound *provider* webhook),
-`POST /api/public/signup` (so no SDK path ever mints credentials), `POST /api/public/links/{id}`
+session bootstrap), `POST /api/public/signup` (so no SDK path ever mints credentials), `POST /api/public/links/{id}`
 (unauthenticated invoice minting for the hosted checkout page — server-side code should call
-`createInvoice`), and the `/api/v1/2fa/*` dashboard flow.
+`createInvoice`), the `/api/v1/2fa/*` dashboard flow, and the dashboard-only storefront,
+Telegram-link and payout-confirmation settings (`/api/v1/storefront`, `/api/v1/telegram/link`,
+`/api/v1/security/payout-confirm`) — reach them with `client.request()` if you really need to.
 
 ## Tests
 
@@ -396,14 +445,19 @@ feeds canned responses.
 npm test    # node --test
 ```
 
-## Example projects
+## Account overview
 
-Complete, runnable shops using this SDK (create an invoice, redirect to checkout, verify the signed webhook, mark the order paid), with comments explaining every step:
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
 
-- **Express**: [`examples/node-express`](../examples/node-express)
-- **Next.js App Router**: [`examples/nextjs-app-router`](../examples/nextjs-app-router)
+```js
+const account = await receivify.getAccount()   // what the account has unlocked + live health
+```
 
-All examples: [`examples/`](../examples).
+## Links
+
+- Website: https://receivify.io
+- Documentation and API reference: https://receivify.io/docs
+- Terms of service: https://receivify.io/terms
 
 ## License
 

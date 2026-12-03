@@ -165,6 +165,28 @@ public final class CreateInvoiceParams {
             return put("add_fee_ontop", addFeeOntop);
         }
 
+        /**
+         * Your customer's email: Receivify emails them for you (awaiting payment, partial, receipt,
+         * expired). Needs customer emails unlocked on the account, otherwise
+         * {@code 403 customer_emails_locked}.
+         *
+         * @param customerEmail the address, or null to omit
+         * @return this builder
+         */
+        public Builder customerEmail(String customerEmail) {
+            return put("customer_email", customerEmail);
+        }
+
+        /**
+         * {@code false} stores {@code customer_email} without emailing it. Omitted means {@code true}.
+         *
+         * @param notify true, false, or null to omit
+         * @return this builder
+         */
+        public Builder notify(Boolean notify) {
+            return put("notify", notify);
+        }
+
         /** @return the params */
         public CreateInvoiceParams build() {
             return new CreateInvoiceParams(new LinkedHashMap<>(body));

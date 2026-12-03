@@ -49,14 +49,44 @@ public static class ErrorCodes
     /// <summary>400 — a single-use confirmation token is invalid, expired, or already spent.</summary>
     public const string InvalidToken = "invalid_token";
 
+    /// <summary>400 — the payout address on file for this asset is not an address on that network.</summary>
+    public const string PayoutAddressMismatch = "payout_address_mismatch";
+
     /// <summary>401 — missing, malformed, revoked or unknown API key / session cookie.</summary>
     public const string Unauthorized = "unauthorized";
 
     /// <summary>401 — an inbound provider webhook failed HMAC verification.</summary>
     public const string BadSignature = "bad_signature";
 
+    /// <summary>401 — two-factor is on: this action needs a current authenticator code.</summary>
+    public const string TotpRequired = "totp_required";
+
+    /// <summary>401 — the authenticator code is wrong, or has already been used.</summary>
+    public const string TotpInvalid = "totp_invalid";
+
+    /// <summary>401 — confirm the change with the code just emailed to the account address.</summary>
+    public const string EmailCodeRequired = "email_code_required";
+
+    /// <summary>401 — the emailed code is wrong, expired, or already used.</summary>
+    public const string EmailCodeInvalid = "email_code_invalid";
+
+    /// <summary>401 — confirm the change with the code just sent to the linked Telegram chat.</summary>
+    public const string TelegramCodeRequired = "telegram_code_required";
+
+    /// <summary>401 — the Telegram code is wrong, expired, or already used.</summary>
+    public const string TelegramCodeInvalid = "telegram_code_invalid";
+
+    /// <summary>403 — a session opened by signup cannot do this until the email address is verified.</summary>
+    public const string EmailUnverified = "email_unverified";
+
     /// <summary>403 — self-serve signup is turned off on this deployment.</summary>
     public const string SignupDisabled = "signup_disabled";
+
+    /// <summary>403 — <c>customer_email</c> was supplied but customer emails are not unlocked on this account.</summary>
+    public const string CustomerEmailsLocked = "customer_emails_locked";
+
+    /// <summary>403 — the service is not available to this caller.</summary>
+    public const string NotAvailable = "not_available";
 
     /// <summary>404 — no such resource, or it does not belong to the caller.</summary>
     public const string NotFound = "not_found";
@@ -70,8 +100,14 @@ public static class ErrorCodes
     /// <summary>409 — the resource exists but its state forbids this action.</summary>
     public const string NotAllowed = "not_allowed";
 
+    /// <summary>409 — no active payout address for this asset on this network, so the invoice is refused.</summary>
+    public const string PayoutAddressMissing = "payout_address_missing";
+
     /// <summary>429 — rate limit exceeded. Back off using <c>X-RateLimit-Reset</c> / <c>Retry-After</c>.</summary>
     public const string RateLimited = "rate_limited";
+
+    /// <summary>429 — too many wrong authenticator codes: two-factor is locked for 15 minutes.</summary>
+    public const string TotpLocked = "totp_locked";
 
     /// <summary>500 — an unhandled server error. Safe to retry.</summary>
     public const string Internal = "internal";
@@ -97,14 +133,26 @@ public static class ErrorCodes
         NotEnabled,
         NoTarget,
         InvalidToken,
+        PayoutAddressMismatch,
         Unauthorized,
         BadSignature,
+        TotpRequired,
+        TotpInvalid,
+        EmailCodeRequired,
+        EmailCodeInvalid,
+        TelegramCodeRequired,
+        TelegramCodeInvalid,
+        EmailUnverified,
         SignupDisabled,
+        CustomerEmailsLocked,
+        NotAvailable,
         NotFound,
         AlreadyExists,
         AlreadyEnabled,
         NotAllowed,
+        PayoutAddressMissing,
         RateLimited,
+        TotpLocked,
         Internal,
         UpstreamError,
         RateUnavailable,
@@ -122,7 +170,7 @@ public static class ErrorCodes
     /// <param name="code">A raw error code, possibly null or unknown.</param>
     public static bool IsRetryable(string? code) => code is not null && Retryable.Contains(code);
 
-    /// <summary>True when this SDK maps the code to a dedicated exception type.</summary>
+    /// <summary>True when the code is in this SDK's registry (some codes share the closest existing exception type).</summary>
     /// <param name="code">A raw error code, possibly null or unknown.</param>
     public static bool IsKnown(string? code) => code is not null && All.Contains(code);
 }
@@ -186,14 +234,25 @@ internal static class ReceivifyErrorFactory
             ErrorCodes.NotEnabled => new NotEnabledException(context),
             ErrorCodes.NoTarget => new NoTargetException(context),
             ErrorCodes.InvalidToken => new InvalidTokenException(context),
+
+            // Newer codes share the closest existing type; Code tells them apart.
+            ErrorCodes.PayoutAddressMismatch => new BadDestinationException(context),
             ErrorCodes.Unauthorized => new UnauthorizedException(context),
             ErrorCodes.BadSignature => new BadSignatureException(context),
+            ErrorCodes.TotpRequired or ErrorCodes.EmailCodeRequired or ErrorCodes.TelegramCodeRequired
+                => new UnauthorizedException(context),
+            ErrorCodes.TotpInvalid or ErrorCodes.EmailCodeInvalid or ErrorCodes.TelegramCodeInvalid
+                => new InvalidCodeException(context),
+            ErrorCodes.EmailUnverified or ErrorCodes.CustomerEmailsLocked or ErrorCodes.NotAvailable
+                => new ReceivifyApiException(context),
             ErrorCodes.SignupDisabled => new SignupDisabledException(context),
             ErrorCodes.NotFound => new NotFoundException(context),
             ErrorCodes.AlreadyExists => new AlreadyExistsException(context),
             ErrorCodes.AlreadyEnabled => new AlreadyEnabledException(context),
             ErrorCodes.NotAllowed => new NotAllowedException(context),
+            ErrorCodes.PayoutAddressMissing => new NotAllowedException(context),
             ErrorCodes.RateLimited => new RateLimitedException(context),
+            ErrorCodes.TotpLocked => new RateLimitedException(context),
             ErrorCodes.Internal => new InternalServerException(context),
             ErrorCodes.UpstreamError => new UpstreamException(context),
             ErrorCodes.RateUnavailable => new RateUnavailableException(context),

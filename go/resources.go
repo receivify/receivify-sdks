@@ -581,6 +581,17 @@ func (c *Client) GetSummary(ctx context.Context, opts ...RequestOptions) (*Summa
 	return &out, nil
 }
 
+// GetAccount returns what the account has unlocked plus live account health
+// (GET /api/v1/account). The shape is open-ended, so it is returned as a map. The server caches
+// it for about a minute per API key.
+func (c *Client) GetAccount(ctx context.Context, opts ...RequestOptions) (map[string]any, error) {
+	var out map[string]any
+	if _, err := c.do(ctx, &call{method: http.MethodGet, path: "/api/v1/account", opts: opts}, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GetPayouts returns the live payout map plus every open staged change.
 func (c *Client) GetPayouts(ctx context.Context, opts ...RequestOptions) (*PayoutState, error) {
 	var out PayoutState

@@ -136,7 +136,7 @@ pub struct Invoice {
     /// ISO-4217 code for `amount_fiat`.
     #[serde(default)]
     pub fiat_currency: Option<String>,
-    /// The EVM chain, `solana`, `tron`, or `None` for BTC and BTCPay-settled coins.
+    /// The EVM chain, `solana`, `tron`, or `None` for BTC and other UTXO-provider coins.
     #[serde(default)]
     pub chain: Option<String>,
     /// The settlement backend that derived the address.
@@ -219,6 +219,13 @@ pub struct CreateInvoice {
     /// of the amount; `Some(true)` adds it on top so you receive the amount in full.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub add_fee_ontop: Option<bool>,
+    /// Your customer's email: Receivify emails them for you. Needs customer emails unlocked on
+    /// the account, otherwise `403 customer_emails_locked`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub customer_email: Option<String>,
+    /// `Some(false)` stores `customer_email` without emailing it. `None` defaults to `true`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notify: Option<bool>,
     /// Arbitrary metadata, returned on the invoice.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub metadata: Option<JsonObject>,
@@ -325,7 +332,7 @@ pub struct Forward {
     /// Settlement backend.
     #[serde(default)]
     pub provider: Option<String>,
-    /// `None` for BTC and BTCPay-settled coins.
+    /// `None` for BTC and other UTXO-provider coins.
     #[serde(default)]
     pub chain: Option<String>,
     /// The deposit address to hand to payers.
@@ -343,7 +350,7 @@ pub struct Forward {
     pub min_forward: Option<String>,
     /// State.
     pub status: ForwardStatus,
-    /// Only set for single-session BTCPay coins.
+    /// Only set for single-session UTXO coins.
     #[serde(default)]
     pub expires_at: Option<String>,
     /// ISO-8601.

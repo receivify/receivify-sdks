@@ -7,8 +7,8 @@ public final class Providers {
 
     /** Bitcoin Core. */
     public static final String BITCOIND = "bitcoind";
-    /** BTCPay Server (single-session altcoins). */
-    public static final String BTCPAY = "btcpay";
+    /** The UTXO family (BTC/LTC/DOGE/BCH/ZEC/XMR) settled on Receivify's own nodes. */
+    public static final String UTXO = "utxo";
     /** EVM chains. */
     public static final String EVM = "evm";
     /** Solana. */

@@ -103,7 +103,7 @@ module Receivify
     # Anything other than true, false or nil raises TypeError before any request is made.
     def create_invoice(amount_fiat: nil, currency: nil, amount: nil, amount_sats: nil, amount_btc: nil,
                        asset: nil, chain: nil, reference: nil, callback_url: nil, metadata: nil,
-                       add_fee_ontop: nil, idempotency_key: nil)
+                       add_fee_ontop: nil, customer_email: nil, notify: nil, idempotency_key: nil)
       body = {}
       body["amount_fiat"] = coerce_amount(amount_fiat, "amount_fiat") unless amount_fiat.nil?
       body["currency"] = currency.to_s.upcase unless currency.nil?
@@ -126,6 +126,12 @@ module Receivify
         end
 
         body["add_fee_ontop"] = add_fee_ontop
+      end
+      body["customer_email"] = customer_email.to_s unless customer_email.nil?
+      unless notify.nil?
+        raise TypeError, "notify must be true, false or nil, got #{notify.inspect}" unless [true, false].include?(notify)
+
+        body["notify"] = notify
       end
       Invoice.new(expect_object(request_json("POST", "/api/v1/invoices", body: body, idempotency_key: idempotency_key)))
     end
@@ -417,6 +423,12 @@ module Receivify
       raise ArgumentError, "Supply at least one updatable setting." if body.empty?
 
       expect_object(request_json("PATCH", "/api/v1/settings", body: body))
+    end
+
+    # What the account has unlocked plus live account health, as a Hash (GET /api/v1/account).
+    # The server caches it for about a minute per API key.
+    def get_account
+      expect_object(request_json("GET", "/api/v1/account"))
     end
 
     # The dashboard composite, as a Hash.

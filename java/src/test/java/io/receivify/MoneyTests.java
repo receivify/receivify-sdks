@@ -57,9 +57,9 @@ final class MoneyTests {
         T.section("Error-code registry");
 
         test("the registry matches the spec, in order", () -> {
-            eq(23, ErrorCodes.ALL.size(), "23 frozen codes");
+            eq(35, ErrorCodes.ALL.size(), "35 frozen codes");
             eq("bad_request", ErrorCodes.ALL.get(0), "first");
-            eq("rate_unavailable", ErrorCodes.ALL.get(22), "last");
+            eq("rate_unavailable", ErrorCodes.ALL.get(34), "last");
             ok(ErrorCodes.isRetryable("upstream_error") && !ErrorCodes.isRetryable("not_found"), "retryable set");
         });
 

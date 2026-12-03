@@ -161,7 +161,8 @@ module Receivify
   end
 
   # Frozen error code => exception class, in the order of the enum in openapi.yaml.
-  # A code missing from this table falls back to Receivify::APIError.
+  # A code missing from this table falls back to Receivify::APIError. Several codes share the
+  # closest existing class -- branch on #code to tell them apart.
   ERROR_CODES = {
     "bad_request" => BadRequestError,
     "bad_ticker" => BadTickerError,
@@ -175,14 +176,26 @@ module Receivify
     "not_enabled" => NotEnabledError,
     "no_target" => NoTargetError,
     "invalid_token" => InvalidTokenError,
+    "payout_address_mismatch" => BadDestinationError,
     "unauthorized" => UnauthorizedError,
     "bad_signature" => BadSignatureError,
+    "totp_required" => UnauthorizedError,
+    "totp_invalid" => InvalidCodeError,
+    "email_code_required" => UnauthorizedError,
+    "email_code_invalid" => InvalidCodeError,
+    "telegram_code_required" => UnauthorizedError,
+    "telegram_code_invalid" => InvalidCodeError,
+    "email_unverified" => APIError,
     "signup_disabled" => SignupDisabledError,
+    "customer_emails_locked" => APIError,
+    "not_available" => APIError,
     "not_found" => NotFoundError,
     "already_exists" => AlreadyExistsError,
     "already_enabled" => AlreadyEnabledError,
     "not_allowed" => NotAllowedError,
+    "payout_address_missing" => NotAllowedError,
     "rate_limited" => RateLimitedError,
+    "totp_locked" => RateLimitedError,
     "internal" => InternalError,
     "upstream_error" => UpstreamError,
     "rate_unavailable" => RateUnavailableError

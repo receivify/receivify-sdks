@@ -14,9 +14,6 @@ Blocking API, Rust 1.70+, no async runtime required. Every example below is copy
 ## 1. Install
 
 ```sh
-# straight from GitHub (works today):
-cargo add receivify --git https://github.com/receivify/receivify-sdks
-# from crates.io, once published:
 cargo add receivify
 ```
 
@@ -29,7 +26,7 @@ receivify = "1"
 # Straight from GitHub instead:
 # receivify = { git = "https://github.com/receivify/receivify-sdks" }
 # Or from a local checkout:
-# receivify = { path = "../receivify-sdks/rust" }
+# receivify = { path = "../receivify-sdks/rust-sdk" }
 ```
 
 ## 2. Configure
@@ -408,13 +405,19 @@ The suite checks the exact requests built, money staying an exact string, auto-p
 (including refusing to loop on a repeated cursor), every error code, the retry policy, and
 webhook signatures against vectors produced by the Node SDK.
 
-## Example projects
+## Account overview
 
-Complete, runnable shops using this SDK (create an invoice, redirect to checkout, verify the signed webhook, mark the order paid), with comments explaining every step:
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
 
-- **axum**: [`examples/rust-axum`](../examples/rust-axum)
+```rust
+let account = client.get_account()?;   // serde_json::Value
+```
 
-All examples: [`examples/`](../examples).
+## Links
+
+- Website: https://receivify.io
+- Documentation and API reference: https://receivify.io/docs
+- Terms of service: https://receivify.io/terms
 
 ## License
 

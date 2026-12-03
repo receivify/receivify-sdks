@@ -55,7 +55,7 @@ final class ClientTests {
         test("User-Agent is receivify-java/<version> and the default timeout is 30s", () -> {
             FakeTransport f = new FakeTransport().reply(200, page("", false, null));
             f.client().listTickers();
-            eq("receivify-java/1.0.0", f.last().getHeader("User-Agent"), "UA");
+            eq("receivify-java/1.1.0", f.last().getHeader("User-Agent"), "UA");
             eq(Duration.ofSeconds(30), f.last().getTimeout(), "timeout");
             eq("application/json", f.last().getHeader("Accept"), "accept");
         });
@@ -239,6 +239,10 @@ final class ClientTests {
                 {"400", "bad_ticker", "BadTickerException"}, {"400", "amount_too_low", "AmountTooLowException"},
                 {"409", "already_exists", "AlreadyExistsException"}, {"502", "upstream_error", "UpstreamException"},
                 {"503", "rate_unavailable", "RateUnavailableException"}, {"500", "internal", "InternalServerException"},
+                {"409", "payout_address_missing", "NotAllowedException"},
+                {"400", "payout_address_mismatch", "BadDestinationException"},
+                {"401", "totp_required", "UnauthorizedException"}, {"401", "email_code_invalid", "InvalidCodeException"},
+                {"403", "email_unverified", "ReceivifyApiException"},
             };
             for (String[] c : cases) {
                 FakeTransport f = new FakeTransport();
@@ -456,6 +460,15 @@ final class ClientTests {
             eq(100, s.getFeeBps(), "fee bps");
             HealthReport h = c.getHealth();
             ok(h.isDegraded(), "503 health returned, not thrown");
+        });
+
+        test("getAccount reads /api/v1/account with the key", () -> {
+            FakeTransport f = new FakeTransport().reply(200, "{\"plan\":\"free\",\"webhooks\":{\"healthy\":true}}");
+            Map<String, Object> a = f.client().getAccount();
+            eq("free", a.get("plan"), "open-ended overview returned as a map");
+            eq("GET", f.last().getMethod(), "method");
+            ok(f.last().getUrl().endsWith("/api/v1/account"), "path");
+            eq("Bearer rcv_live_secretkey123", f.last().getHeader("Authorization"), "auth applied");
         });
 
         test("the request() escape hatch reaches unmodelled endpoints", () -> {

@@ -1,0 +1,40 @@
+# Copy to receivify/receivify-sdks/.github/workflows/release-node.yml
+#
+# Publishes the Node SDK (the repo's node/ folder) to npm when a tag `node-vX.Y.Z` is pushed.
+# The tag must match node/package.json's version, or nothing is published.
+#
+# One-time setup:
+#   1. npmjs.com → Access Tokens → "Granular access token", publish rights on `receivify` only.
+#   2. GitHub repo → Settings → Environments → new environment `npm` → secret NPM_TOKEN.
+# `--provenance` links each published version to this exact workflow run (shown on npmjs.com).
+name: Release (npm)
+
+on:
+  push:
+    tags: ['node-v*']
+
+permissions:
+  contents: read
+  id-token: write # provenance attestation
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches package.json version
+        working-directory: node
+        run: |
+          want="node-v$(node -p "require('./package.json').version")"
+          [ "$want" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != $want"; exit 1; }
+      - run: npm test
+        working-directory: node
+      - run: npm publish --provenance --access public
+        working-directory: node
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -53,9 +53,9 @@ type Invoice struct {
 	AmountFiat string `json:"amount_fiat"`
 	// FiatCurrency is the ISO-4217 code of AmountFiat, "" when not fiat-priced.
 	FiatCurrency string `json:"fiat_currency"`
-	// Chain is the EVM chain, "solana" or "tron", or "" for BTC and BTCPay-settled coins.
+	// Chain is the EVM chain, "solana" or "tron", or "" for BTC and other UTXO-provider coins.
 	Chain string `json:"chain"`
-	// Provider is the settlement backend: bitcoind, btcpay, evm, solana, tron.
+	// Provider is the settlement backend: bitcoind, utxo, evm, solana, tron.
 	Provider string `json:"provider"`
 	// Address is the deposit address. Send exactly this asset on exactly this chain.
 	Address string        `json:"address"`
@@ -114,6 +114,11 @@ type CreateInvoiceParams struct {
 	// cover the commission so you receive the full amount; receivify.Bool(false) forces
 	// fee-out-of-amount for this invoice regardless of the account default.
 	AddFeeOntop *bool `json:"add_fee_ontop,omitempty"`
+	// CustomerEmail makes Receivify email your customer (awaiting payment, partial, receipt,
+	// expired). Needs customer emails unlocked on the account, else 403 customer_emails_locked.
+	CustomerEmail string `json:"customer_email,omitempty"`
+	// Notify: nil defaults to true; receivify.Bool(false) stores CustomerEmail without emailing it.
+	Notify *bool `json:"notify,omitempty"`
 }
 
 // ListInvoicesParams filters GET /api/v1/invoices.
@@ -169,7 +174,7 @@ type Forward struct {
 	// Ticker is exactly as supplied at create time, lower-cased.
 	Ticker   string `json:"ticker"`
 	Provider string `json:"provider"`
-	// Chain is "" for btc and the BTCPay-settled coins.
+	// Chain is "" for btc and the other UTXO-provider coins.
 	Chain string `json:"chain"`
 	// Address is the deposit address to hand to payers.
 	Address string `json:"address"`

@@ -248,7 +248,8 @@ class RateUnavailableError(ReceivifyApiError):
 
 
 #: Frozen code -> exception class.  Adding a code upstream is an additive change; a code
-#: missing from this table falls back to :class:`ReceivifyApiError`.
+#: missing from this table falls back to :class:`ReceivifyApiError`.  Several codes share
+#: the closest existing class -- branch on ``.code`` to tell them apart.
 ERROR_CODES: Dict[str, Type[ReceivifyApiError]] = {
     "bad_request": BadRequestError,
     "bad_ticker": BadTickerError,
@@ -262,14 +263,31 @@ ERROR_CODES: Dict[str, Type[ReceivifyApiError]] = {
     "not_enabled": NotEnabledError,
     "no_target": NoTargetError,
     "invalid_token": InvalidTokenError,
+    # The payout address on file is not an address on that network.
+    "payout_address_mismatch": BadDestinationError,
     "unauthorized": UnauthorizedError,
     "bad_signature": BadSignatureError,
+    # 401 step-up codes: a missing code is an auth failure, a wrong one an invalid code.
+    "totp_required": UnauthorizedError,
+    "totp_invalid": InvalidCodeError,
+    "email_code_required": UnauthorizedError,
+    "email_code_invalid": InvalidCodeError,
+    "telegram_code_required": UnauthorizedError,
+    "telegram_code_invalid": InvalidCodeError,
+    # 403 codes with no closer class than the base one.
+    "email_unverified": ReceivifyApiError,
     "signup_disabled": SignupDisabledError,
+    "customer_emails_locked": ReceivifyApiError,
+    "not_available": ReceivifyApiError,
     "not_found": NotFoundError,
     "already_exists": AlreadyExistsError,
     "already_enabled": AlreadyEnabledError,
     "not_allowed": NotAllowedError,
+    # 409: the account's state (no active payout address) forbids the invoice.
+    "payout_address_missing": NotAllowedError,
     "rate_limited": RateLimitedError,
+    # 429: two-factor locked for 15 minutes.
+    "totp_locked": RateLimitedError,
     "internal": InternalError,
     "upstream_error": UpstreamError,
     "rate_unavailable": RateUnavailableError,

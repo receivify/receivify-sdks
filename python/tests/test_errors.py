@@ -8,7 +8,9 @@ from receivify import (
     ERROR_CODES,
     AlreadyExistsError,
     AmountTooLowError,
+    BadDestinationError,
     BadTickerError,
+    InvalidCodeError,
     NotAllowedError,
     NotFoundError,
     RateLimitedError,
@@ -78,21 +80,53 @@ class ErrorMappingTests(unittest.TestCase):
             "not_enabled",
             "no_target",
             "invalid_token",
+            "payout_address_mismatch",
             "unauthorized",
             "bad_signature",
+            "totp_required",
+            "totp_invalid",
+            "email_code_required",
+            "email_code_invalid",
+            "telegram_code_required",
+            "telegram_code_invalid",
+            "email_unverified",
             "signup_disabled",
+            "customer_emails_locked",
+            "not_available",
             "not_found",
             "already_exists",
             "already_enabled",
             "not_allowed",
+            "payout_address_missing",
             "rate_limited",
+            "totp_locked",
             "internal",
             "upstream_error",
             "rate_unavailable",
         ]
         self.assertEqual(sorted(frozen), sorted(ERROR_CODES))
+        # 403 codes with no closer class map to the base class on purpose.
+        base_only = {"email_unverified", "customer_emails_locked", "not_available"}
         for code in frozen:
-            self.assertIsNot(ReceivifyApiError, error_class_for_code(code), code)
+            if code not in base_only:
+                self.assertIsNot(ReceivifyApiError, error_class_for_code(code), code)
+
+    def test_newer_codes_map_to_the_closest_existing_class(self):
+        cases = [
+            ("payout_address_mismatch", 400, BadDestinationError),
+            ("payout_address_missing", 409, NotAllowedError),
+            ("totp_required", 401, UnauthorizedError),
+            ("email_code_invalid", 401, InvalidCodeError),
+            ("totp_locked", 429, RateLimitedError),
+        ]
+        for code, status, cls in cases:
+            client, _ = make_client(
+                [json_response({"error": code, "detail": "x"}, status=status)], max_retries=0
+            )
+            with self.assertRaises(cls) as ctx:
+                client.create_invoice(amount_sats="1000")
+            self.assertEqual(code, ctx.exception.code)
+            self.assertEqual(status, ctx.exception.status)
 
     def test_error_class_for_an_unknown_or_missing_code(self):
         self.assertIs(ReceivifyApiError, error_class_for_code("nope"))

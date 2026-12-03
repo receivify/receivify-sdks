@@ -1,16 +1,16 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "receivify"
 dynamic = ["version"]
-description = "Official Python SDK for Receivify - self-hosted crypto payment gateway (invoices, forwarding addresses, payment links, signed webhooks)."
+description = "Official Python SDK for Receivify, the non-custodial crypto payment gateway: invoices, forwarding addresses, payment links, mass payouts and signed webhooks."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Receivify" }]
-keywords = ["receivify", "bitcoin", "crypto", "payments", "invoices", "webhooks"]
+keywords = ["receivify", "bitcoin", "ethereum", "usdt", "stablecoins", "crypto", "payments", "payment-gateway", "invoices", "webhooks", "non-custodial"]
 
 # Zero runtime dependencies, on purpose. Everything here is standard library:
 # urllib.request for HTTP, hmac + hashlib for signature verification, json, decimal.
@@ -25,6 +25,7 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Office/Business :: Financial",
   "Topic :: Software Development :: Libraries :: Python Modules",
   "Typing :: Typed",
@@ -35,6 +36,7 @@ Homepage = "https://receivify.io"
 Documentation = "https://receivify.io/docs"
 Source = "https://github.com/receivify/receivify-sdks/tree/main/python"
 Issues = "https://github.com/receivify/receivify-sdks/issues"
+Changelog = "https://github.com/receivify/receivify-sdks/blob/main/python/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["receivify"]

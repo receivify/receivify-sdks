@@ -1,0 +1,55 @@
+# Copy to receivify/receivify-sdks/.github/workflows/release-python.yml
+#
+# Publishes the Python SDK (the repo's python/ folder) to PyPI when a tag `python-vX.Y.Z` is
+# pushed, using PyPI TRUSTED PUBLISHING (OIDC): no API token is stored anywhere.
+# The tag must match python/receivify/_version.py, or nothing is published.
+#
+# One-time setup:
+#   1. pypi.org → project `receivify` → Settings → Publishing → "Add a new publisher" → GitHub:
+#        owner: receivify   repository: receivify-sdks
+#        workflow: release-python.yml   environment: pypi
+#   2. GitHub repo → Settings → Environments → new environment `pypi` (optionally require a reviewer).
+name: Release (PyPI)
+
+on:
+  push:
+    tags: ['python-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tag matches _version.py
+        working-directory: python
+        run: |
+          want="python-v$(python -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('receivify/_version.py').read()).group(1))")"
+          [ "$want" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != $want"; exit 1; }
+      - run: python -m unittest discover -s tests -t .
+        working-directory: python
+      - run: python -m pip install build==1.2.2.post1 twine==6.1.0
+      - run: python -m build python --outdir dist
+      - run: python -m twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

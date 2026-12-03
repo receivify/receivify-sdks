@@ -11,6 +11,6 @@ public final class ForwardStatus {
     public static final String PAUSED = "paused";
     /** Soft delete; the row is never removed. */
     public static final String DISABLED = "disabled";
-    /** A single-session BTCPay deposit window closed. Set by the system only. */
+    /** A single-session deposit window closed. Set by the system only. */
     public static final String EXPIRED = "expired";
 }

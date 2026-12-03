@@ -15,37 +15,52 @@ type ErrorCode string
 
 // The frozen error-code registry, in the order the API documents it.
 const (
-	CodeBadRequest       ErrorCode = "bad_request"       // 400 malformed request or failed validation
-	CodeBadTicker        ErrorCode = "bad_ticker"        // 400 unknown or unavailable forwarding ticker
-	CodeBadDestination   ErrorCode = "bad_destination"   // 400 destination not valid for the ticker/chain
-	CodeAssetUnavailable ErrorCode = "asset_unavailable" // 400 settlement backend cannot accept the asset now
-	CodeAmountTooLow     ErrorCode = "amount_too_low"    // 400 below the economic floor
-	CodeSuspended        ErrorCode = "suspended"         // 400 merchant account suspended
-	CodeLimitExceeded    ErrorCode = "limit_exceeded"    // 400 per-account quota reached
-	CodeInvalidCode      ErrorCode = "invalid_code"      // 400 two-factor code not valid
-	CodeNoSetup          ErrorCode = "no_setup"          // 400 two-factor enrolment not started
-	CodeNotEnabled       ErrorCode = "not_enabled"       // 400 two-factor not enabled
-	CodeNoTarget         ErrorCode = "no_target"         // 400 no registered active webhook endpoint matched
-	CodeInvalidToken     ErrorCode = "invalid_token"     // 400 confirmation token invalid, expired or spent
-	CodeUnauthorized     ErrorCode = "unauthorized"      // 401 missing, malformed, revoked or unknown API key
-	CodeBadSignature     ErrorCode = "bad_signature"     // 401 inbound provider webhook failed HMAC verification
-	CodeSignupDisabled   ErrorCode = "signup_disabled"   // 403 self-serve signup turned off
-	CodeNotFound         ErrorCode = "not_found"         // 404 no such resource, or not yours
-	CodeAlreadyExists    ErrorCode = "already_exists"    // 409 a resource with that identity already exists
-	CodeAlreadyEnabled   ErrorCode = "already_enabled"   // 409 feature already on
-	CodeNotAllowed       ErrorCode = "not_allowed"       // 409 resource state forbids the action
-	CodeRateLimited      ErrorCode = "rate_limited"      // 429 back off
-	CodeInternal         ErrorCode = "internal"          // 500 unhandled server error, retryable
-	CodeUpstreamError    ErrorCode = "upstream_error"    // 502 a node or provider failed, retryable
-	CodeRateUnavailable  ErrorCode = "rate_unavailable"  // 503 no fresh FX rate, retryable
+	CodeBadRequest            ErrorCode = "bad_request"             // 400 malformed request or failed validation
+	CodeBadTicker             ErrorCode = "bad_ticker"              // 400 unknown or unavailable forwarding ticker
+	CodeBadDestination        ErrorCode = "bad_destination"         // 400 destination not valid for the ticker/chain
+	CodeAssetUnavailable      ErrorCode = "asset_unavailable"       // 400 settlement backend cannot accept the asset now
+	CodeAmountTooLow          ErrorCode = "amount_too_low"          // 400 below the economic floor
+	CodeSuspended             ErrorCode = "suspended"               // 400 merchant account suspended
+	CodeLimitExceeded         ErrorCode = "limit_exceeded"          // 400 per-account quota reached
+	CodeInvalidCode           ErrorCode = "invalid_code"            // 400 two-factor code not valid
+	CodeNoSetup               ErrorCode = "no_setup"                // 400 two-factor enrolment not started
+	CodeNotEnabled            ErrorCode = "not_enabled"             // 400 two-factor not enabled
+	CodeNoTarget              ErrorCode = "no_target"               // 400 no registered active webhook endpoint matched
+	CodeInvalidToken          ErrorCode = "invalid_token"           // 400 confirmation token invalid, expired or spent
+	CodePayoutAddressMismatch ErrorCode = "payout_address_mismatch" // 400 payout address on file is not an address on that network
+	CodeUnauthorized          ErrorCode = "unauthorized"            // 401 missing, malformed, revoked or unknown API key
+	CodeBadSignature          ErrorCode = "bad_signature"           // 401 inbound provider webhook failed HMAC verification
+	CodeTOTPRequired          ErrorCode = "totp_required"           // 401 two-factor is on: a current authenticator code is needed
+	CodeTOTPInvalid           ErrorCode = "totp_invalid"            // 401 authenticator code wrong or already used
+	CodeEmailCodeRequired     ErrorCode = "email_code_required"     // 401 confirm with the code just emailed
+	CodeEmailCodeInvalid      ErrorCode = "email_code_invalid"      // 401 emailed code wrong, expired or used
+	CodeTelegramCodeRequired  ErrorCode = "telegram_code_required"  // 401 confirm with the code just sent to Telegram
+	CodeTelegramCodeInvalid   ErrorCode = "telegram_code_invalid"   // 401 Telegram code wrong, expired or used
+	CodeEmailUnverified       ErrorCode = "email_unverified"        // 403 signup session cannot do this until the email is verified
+	CodeSignupDisabled        ErrorCode = "signup_disabled"         // 403 self-serve signup turned off
+	CodeCustomerEmailsLocked  ErrorCode = "customer_emails_locked"  // 403 customer_email supplied but customer emails not unlocked
+	CodeNotAvailable          ErrorCode = "not_available"           // 403 service not available to this caller
+	CodeNotFound              ErrorCode = "not_found"               // 404 no such resource, or not yours
+	CodeAlreadyExists         ErrorCode = "already_exists"          // 409 a resource with that identity already exists
+	CodeAlreadyEnabled        ErrorCode = "already_enabled"         // 409 feature already on
+	CodeNotAllowed            ErrorCode = "not_allowed"             // 409 resource state forbids the action
+	CodePayoutAddressMissing  ErrorCode = "payout_address_missing"  // 409 no active payout address for this asset/network
+	CodeRateLimited           ErrorCode = "rate_limited"            // 429 back off
+	CodeTOTPLocked            ErrorCode = "totp_locked"             // 429 too many wrong authenticator codes, locked 15 minutes
+	CodeInternal              ErrorCode = "internal"                // 500 unhandled server error, retryable
+	CodeUpstreamError         ErrorCode = "upstream_error"          // 502 a node or provider failed, retryable
+	CodeRateUnavailable       ErrorCode = "rate_unavailable"        // 503 no fresh FX rate, retryable
 )
 
 // ErrorCodes lists every code in the frozen registry, in the documented order.
 var ErrorCodes = []ErrorCode{
 	CodeBadRequest, CodeBadTicker, CodeBadDestination, CodeAssetUnavailable, CodeAmountTooLow,
 	CodeSuspended, CodeLimitExceeded, CodeInvalidCode, CodeNoSetup, CodeNotEnabled, CodeNoTarget,
-	CodeInvalidToken, CodeUnauthorized, CodeBadSignature, CodeSignupDisabled, CodeNotFound,
-	CodeAlreadyExists, CodeAlreadyEnabled, CodeNotAllowed, CodeRateLimited, CodeInternal,
+	CodeInvalidToken, CodePayoutAddressMismatch, CodeUnauthorized, CodeBadSignature,
+	CodeTOTPRequired, CodeTOTPInvalid, CodeEmailCodeRequired, CodeEmailCodeInvalid,
+	CodeTelegramCodeRequired, CodeTelegramCodeInvalid, CodeEmailUnverified, CodeSignupDisabled,
+	CodeCustomerEmailsLocked, CodeNotAvailable, CodeNotFound, CodeAlreadyExists, CodeAlreadyEnabled,
+	CodeNotAllowed, CodePayoutAddressMissing, CodeRateLimited, CodeTOTPLocked, CodeInternal,
 	CodeUpstreamError, CodeRateUnavailable,
 }
 
@@ -59,27 +74,39 @@ func (e codeError) Error() string { return "receivify: " + string(e) }
 //
 //	if errors.Is(err, receivify.ErrNotFound) { ... }
 var (
-	ErrBadRequest       error = codeError(CodeBadRequest)
-	ErrBadTicker        error = codeError(CodeBadTicker)
-	ErrBadDestination   error = codeError(CodeBadDestination)
-	ErrAssetUnavailable error = codeError(CodeAssetUnavailable)
-	ErrAmountTooLow     error = codeError(CodeAmountTooLow)
-	ErrSuspended        error = codeError(CodeSuspended)
-	ErrLimitExceeded    error = codeError(CodeLimitExceeded)
-	ErrInvalidCode      error = codeError(CodeInvalidCode)
-	ErrNoSetup          error = codeError(CodeNoSetup)
-	ErrNotEnabled       error = codeError(CodeNotEnabled)
-	ErrNoTarget         error = codeError(CodeNoTarget)
-	ErrInvalidToken     error = codeError(CodeInvalidToken)
-	ErrUnauthorized     error = codeError(CodeUnauthorized)
-	ErrBadSignature     error = codeError(CodeBadSignature)
-	ErrSignupDisabled   error = codeError(CodeSignupDisabled)
-	ErrNotFound         error = codeError(CodeNotFound)
-	ErrAlreadyExists    error = codeError(CodeAlreadyExists)
-	ErrAlreadyEnabled   error = codeError(CodeAlreadyEnabled)
-	ErrNotAllowed       error = codeError(CodeNotAllowed)
+	ErrBadRequest            error = codeError(CodeBadRequest)
+	ErrBadTicker             error = codeError(CodeBadTicker)
+	ErrBadDestination        error = codeError(CodeBadDestination)
+	ErrAssetUnavailable      error = codeError(CodeAssetUnavailable)
+	ErrAmountTooLow          error = codeError(CodeAmountTooLow)
+	ErrSuspended             error = codeError(CodeSuspended)
+	ErrLimitExceeded         error = codeError(CodeLimitExceeded)
+	ErrInvalidCode           error = codeError(CodeInvalidCode)
+	ErrNoSetup               error = codeError(CodeNoSetup)
+	ErrNotEnabled            error = codeError(CodeNotEnabled)
+	ErrNoTarget              error = codeError(CodeNoTarget)
+	ErrInvalidToken          error = codeError(CodeInvalidToken)
+	ErrPayoutAddressMismatch error = codeError(CodePayoutAddressMismatch)
+	ErrUnauthorized          error = codeError(CodeUnauthorized)
+	ErrBadSignature          error = codeError(CodeBadSignature)
+	ErrTOTPRequired          error = codeError(CodeTOTPRequired)
+	ErrTOTPInvalid           error = codeError(CodeTOTPInvalid)
+	ErrEmailCodeRequired     error = codeError(CodeEmailCodeRequired)
+	ErrEmailCodeInvalid      error = codeError(CodeEmailCodeInvalid)
+	ErrTelegramCodeRequired  error = codeError(CodeTelegramCodeRequired)
+	ErrTelegramCodeInvalid   error = codeError(CodeTelegramCodeInvalid)
+	ErrEmailUnverified       error = codeError(CodeEmailUnverified)
+	ErrSignupDisabled        error = codeError(CodeSignupDisabled)
+	ErrCustomerEmailsLocked  error = codeError(CodeCustomerEmailsLocked)
+	ErrNotAvailable          error = codeError(CodeNotAvailable)
+	ErrNotFound              error = codeError(CodeNotFound)
+	ErrAlreadyExists         error = codeError(CodeAlreadyExists)
+	ErrAlreadyEnabled        error = codeError(CodeAlreadyEnabled)
+	ErrNotAllowed            error = codeError(CodeNotAllowed)
+	ErrPayoutAddressMissing  error = codeError(CodePayoutAddressMissing)
 	// ErrRateLimited also matches any HTTP 429, even one whose body carries no code.
 	ErrRateLimited     error = codeError(CodeRateLimited)
+	ErrTOTPLocked      error = codeError(CodeTOTPLocked)
 	ErrInternal        error = codeError(CodeInternal)
 	ErrUpstream        error = codeError(CodeUpstreamError)
 	ErrRateUnavailable error = codeError(CodeRateUnavailable)

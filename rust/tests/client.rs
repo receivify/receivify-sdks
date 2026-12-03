@@ -1067,3 +1067,17 @@ fn a_redirect_is_not_followed_and_surfaces_as_an_error() {
     assert_eq!(err.status(), Some(302));
     assert_eq!(err.code(), Some(ErrorCode::Unknown));
 }
+
+#[test]
+fn get_account_reads_the_overview_with_the_key() {
+    let fake = Fake::new();
+    fake.reply(200, r#"{"plan":"free","webhooks":{"healthy":true}}"#);
+    let client = Client::builder(BASE)
+        .api_key(KEY)
+        .transport(fake.clone())
+        .build()
+        .unwrap();
+    let account = client.get_account().unwrap();
+    assert_eq!(account["plan"], "free");
+    assert_eq!(fake.last().url, format!("{BASE}/api/v1/account"));
+}

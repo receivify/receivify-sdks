@@ -80,7 +80,7 @@ public static class ForwardStatus
     /// <summary>Soft delete. Same money semantics as <see cref="Paused"/>; the row is never removed.</summary>
     public const string Disabled = "disabled";
 
-    /// <summary>A single-session BTCPay deposit window closed. Set by the system, never assignable.</summary>
+    /// <summary>A single-session deposit window closed. Set by the system, never assignable.</summary>
     public const string Expired = "expired";
 }
 
@@ -90,8 +90,8 @@ public static class Providers
     /// <summary>Bitcoin Core.</summary>
     public const string Bitcoind = "bitcoind";
 
-    /// <summary>BTCPay Server (the single-session altcoins).</summary>
-    public const string Btcpay = "btcpay";
+    /// <summary>The UTXO family (BTC/LTC/DOGE/BCH/ZEC/XMR) settled on Receivify's own nodes.</summary>
+    public const string Utxo = "utxo";
 
     /// <summary>EVM chains.</summary>
     public const string Evm = "evm";
@@ -147,7 +147,7 @@ public sealed record Invoice
     [JsonPropertyName("fiat_currency")]
     public string? FiatCurrency { get; init; }
 
-    /// <summary>The EVM chain, the literal <c>solana</c>/<c>tron</c>, or null for BTC and BTCPay coins.</summary>
+    /// <summary>The EVM chain, the literal <c>solana</c>/<c>tron</c>, or null for BTC and the other UTXO-provider coins.</summary>
     [JsonPropertyName("chain")]
     public string? Chain { get; init; }
 
@@ -297,7 +297,7 @@ public record Forward
     [JsonPropertyName("provider")]
     public string? Provider { get; init; }
 
-    /// <summary>Null for <c>btc</c> and the BTCPay-settled coins, which have no chain concept here.</summary>
+    /// <summary>Null for <c>btc</c> and the other UTXO-provider coins, which have no chain concept here.</summary>
     [JsonPropertyName("chain")]
     public string? Chain { get; init; }
 
@@ -330,7 +330,7 @@ public record Forward
     [JsonPropertyName("status")]
     public string Status { get; init; } = string.Empty;
 
-    /// <summary>Null for every permanent address; a timestamp only for the single-session BTCPay coins.</summary>
+    /// <summary>Null for every permanent address; a timestamp only for the single-session UTXO coins.</summary>
     [JsonPropertyName("expires_at")]
     public DateTimeOffset? ExpiresAt { get; init; }
 

@@ -1,7 +1,12 @@
 # Receivify Python SDK
 
+[![PyPI](https://img.shields.io/pypi/v/receivify.svg)](https://pypi.org/project/receivify/)
+[![Python](https://img.shields.io/pypi/pyversions/receivify.svg)](https://pypi.org/project/receivify/)
+[![License](https://img.shields.io/pypi/l/receivify.svg)](./LICENSE)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0-a3e635.svg)](./pyproject.toml)
+
 The official Python client for [Receivify](https://receivify.io) — invoices, forwarding
-addresses, payment links and signed webhooks.
+addresses, payment links, mass payouts and signed webhooks.
 
 - **Python 3.9+**
 - **Zero dependencies.** Standard library only: `urllib.request` for HTTP, `hmac` +
@@ -16,7 +21,7 @@ pip install receivify
 Or, from this repository:
 
 ```bash
-pip install ./python
+pip install ./integrations/python-sdk
 ```
 
 ---
@@ -188,7 +193,7 @@ string is accepted for convenience (`webhook_secrets="whsec_..."`) and normalise
 list.
 
 The replay window defaults to 300 seconds and is enforced client-side only — no window is
-enforced by the server. Pass `tolerance_seconds=` to change it, or `None` to disable it.
+enforced by the server. Pass `tolerance_seconds=` to change it, or `0` / `None` to disable it.
 
 ---
 
@@ -323,13 +328,14 @@ Two calls return a shown-once secret that is `None` on an idempotent replay —
 | --- | --- |
 | Invoices | `create_invoice`, `get_invoice`, `list_invoices` / `iter_invoices`, `cancel_invoice`, `bulk_cancel_invoices` |
 | Forwarding | `create_forward`, `get_forward`, `list_forwards` / `iter_forwards`, `update_forward`, `disable_forward` (aliased as `*_address`) |
-| Catalogue | `list_tickers`, `list_assets` (both public) |
+| Catalogue | `list_tickers`, `list_assets`, `estimate_network_fees` (all public) |
+| Mass payouts | `create_payout_batch` (with `dry_run=True`), `list_payout_batches` / `iter_payout_batches`, `list_payout_batch_chains` |
 | Payment links | `create_payment_link`, `get_payment_link`, `list_payment_links` / `iter_payment_links`, `update_payment_link`, `deactivate_payment_link` |
 | Recurring | `create_recurring`, `list_recurring` / `iter_recurring`, `cancel_recurring` |
 | API keys | `create_api_key`, `list_api_keys` / `iter_api_keys`, `revoke_api_key` |
 | Webhooks | `create_webhook_endpoint`, `list_webhook_endpoints` / `iter_webhook_endpoints`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `list_webhook_deliveries` / `iter_webhook_deliveries`, `replay_webhook_delivery`, `get_webhook_secret_state`, `rotate_webhook_secret`, `send_test_webhook` |
-| Payouts | `get_payouts`, `stage_payout_changes`, `cancel_payout_change` |
-| Settings | `get_settings`, `update_settings`, `get_summary` |
+| Payouts | `get_payouts`, `stage_payout_changes`, `cancel_payout_change`, `get_payout_status` (read-only) |
+| Settings | `get_settings`, `update_settings`, `get_summary`, `get_account`, `get_fee_tier` |
 | Public | `get_public_invoice`, `get_public_payment_link`, `get_health` |
 | Webhooks (local) | `verify_webhook`, `parse_webhook` |
 | Escape hatch | `request(method, path, ...)` → raw `Response` |
@@ -345,7 +351,7 @@ Some notes the API enforces and the SDK does not hide:
   arrive at an address after you stop using it.
 - `cancel_invoice` is not idempotent: cancelling twice raises `NotAllowedError`.
 - Endpoints outside the SDK surface (`/api/admin/**`, `/api/auth/**`, 2FA, signup, the
-  inbound BTCPay webhook) are deliberately not modelled.
+  inbound payment-server webhook) are deliberately not modelled.
 
 Use `UNSET` semantics on the update methods: omit an argument to leave a field alone, pass
 `None` to clear it.
@@ -354,6 +360,34 @@ Use `UNSET` semantics on the update methods: omit an argument to leave a field a
 rcv.update_forward(forward.id, callback_url=None)      # clears the callback
 rcv.update_forward(forward.id, status="paused")        # leaves the callback alone
 ```
+
+### Mass payouts
+
+Pay up to 500 destinations in one request. **Creating a batch broadcasts nothing**: it is
+validated (all-or-nothing), priced and recorded, then you fund its `funding_address` and
+Receivify sends every item. Amounts must be decimal strings (or `Decimal`) — a float is
+refused before any request is made.
+
+```python
+# `chain` is required when the asset exists on several networks (see list_payout_batch_chains()).
+items = [
+    {"address": "0xC4A7…45Ea", "amount": "250.00", "reference": "alice"},
+    {"address": "0x103F…637d", "amount": "120.50", "reference": "bob"},
+]
+rcv.create_payout_batch(asset="usdc", chain="base", items=items, dry_run=True)  # validate only
+
+batch = rcv.create_payout_batch(
+    asset="usdc", chain="base", reference="payroll-2026-10", items=items,  # repeat-safe
+)
+print("Send", batch.funding_required_decimal, "USDC to", batch.funding_address)
+
+for b in rcv.iter_payout_batches():
+    print(b.id, b.status, b.tally)
+```
+
+Once every item is mined, whatever is left at the funding address goes back to your own payout
+address for that coin (`batch.leftover`). An unfunded batch expires after
+`funding_expires_at`; nothing is ever sent from an expired batch.
 
 ---
 
@@ -393,7 +427,7 @@ header = "t={},v1={}".format(ts, compute_signature(raw_body, ts, "whsec_test"))
 ### Running this SDK's own tests
 
 ```bash
-cd python
+cd integrations/python-sdk
 python -m unittest discover
 ```
 
@@ -412,11 +446,16 @@ Stock `unittest`, no pytest, no network.
 - `create_api_key()` and `rotate_webhook_secret()` mask their secrets in `repr()`. Print
   them deliberately or not at all.
 
-## Example projects
+## Account overview
 
-Complete, runnable shops using this SDK (create an invoice, redirect to checkout, verify the signed webhook, mark the order paid), with comments explaining every step:
+`GET /api/v1/account` returns what the account has unlocked plus live account health (cached by the server for about a minute per API key).
 
-- **Flask**: [`examples/python-flask`](../examples/python-flask)
-- **FastAPI**: [`examples/python-fastapi`](../examples/python-fastapi)
+```python
+account = client.get_account()   # what the account has unlocked + live health
+```
 
-All examples: [`examples/`](../examples).
+## Links
+
+- Website: https://receivify.io
+- Documentation and API reference: https://receivify.io/docs
+- Terms of service: https://receivify.io/terms
