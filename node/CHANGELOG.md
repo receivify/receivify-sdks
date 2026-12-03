@@ -3,6 +3,10 @@
 All notable changes to the `receivify` npm package. The SDK follows [Semantic Versioning](https://semver.org/):
 every release in 1.x is additive and backwards compatible.
 
+## Unreleased
+
+Nothing yet.
+
 ## 1.1.0 - 2026-12-03
 
 ### Added
