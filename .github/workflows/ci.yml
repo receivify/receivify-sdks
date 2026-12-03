@@ -23,7 +23,8 @@ jobs:
         working-directory: node
 
   python:
-    runs-on: ubuntu-latest
+    # 3.9 has no build on the newest ubuntu-latest image
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python: ['3.9', '3.13']
