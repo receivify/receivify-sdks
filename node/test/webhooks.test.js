@@ -10,6 +10,7 @@ import {
   describeVerification,
   isForwardEvent,
   isInvoiceEvent,
+  isPaidEvent,
   parseWebhook,
   signWebhook,
   verifyWebhook,
@@ -208,6 +209,22 @@ test('event family guards cover both families and the extras', () => {
   assert.equal(isForwardEvent({ event: 'invoice.paid' }), false);
 });
 
+test('isPaidEvent needs a paid event name AND a paid/swept invoice status', () => {
+  assert.equal(isPaidEvent({ event: 'invoice.paid', data: { status: 'paid' } }), true);
+  assert.equal(isPaidEvent({ event: 'invoice.swept', data: { status: 'swept' } }), true);
+  assert.equal(isPaidEvent({ event: 'sweep.sent', data: { status: 'swept' } }), true);
+  // No status: the invoice.* names imply it, sweep.sent does not.
+  assert.equal(isPaidEvent({ event: 'invoice.paid', data: {} }), true);
+  assert.equal(isPaidEvent({ event: 'sweep.sent', data: {} }), false);
+  // A part payment is never paid, whatever the event name says.
+  assert.equal(isPaidEvent({ event: 'sweep.sent', data: { status: 'partial_expired' } }), false);
+  assert.equal(isPaidEvent({ event: 'invoice.paid', data: { status: 'paid', partial_settlement: { amount: '1' } } }), false);
+  assert.equal(isPaidEvent({ event: 'invoice.swept', data: { status: 'expired' } }), false);
+  assert.equal(isPaidEvent({ event: 'invoice.partial_forwarded', data: { status: 'partial_expired' } }), false);
+  assert.equal(isPaidEvent({ event: 'forward.sent', data: { status: 'paid' } }), false);
+  assert.equal(isPaidEvent(null), false);
+});
+
 test('the frozen EventName registry is exported in full', () => {
   assert.deepEqual(EVENTS, [
     'invoice.confirming',
@@ -216,6 +233,7 @@ test('the frozen EventName registry is exported in full', () => {
     'invoice.swept',
     'invoice.expired',
     'invoice.partial_expired',
+    'invoice.partial_forwarded',
     'invoice.cancelled',
     'invoice.failed',
     'sweep.sent',

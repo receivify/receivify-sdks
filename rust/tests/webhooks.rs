@@ -326,16 +326,41 @@ fn event_family_helpers_and_the_full_registry() {
     assert!(webhooks::is_invoice_event("test"));
     assert!(webhooks::is_forward_event("forward.detected"));
     assert!(!webhooks::is_forward_event("invoice.paid"));
-    assert_eq!(EVENTS.len(), 16);
+    assert_eq!(EVENTS.len(), 17);
     for e in [
         "forward.detected",
         "forward.deferred",
         "forward.reversed",
         "forward.failed",
         "invoice.partial_expired",
+        "invoice.partial_forwarded",
     ] {
         assert!(EVENTS.contains(&e), "{e}");
     }
+}
+
+#[test]
+fn is_paid_needs_a_paid_name_and_a_paid_status() {
+    let paid = |event: &str, data: &str| {
+        let body = format!(r#"{{"event":"{event}","sequence":1,"created_at":"","data":{data}}}"#);
+        serde_json::from_str::<webhooks::WebhookEvent>(&body)
+            .unwrap()
+            .is_paid()
+    };
+    assert!(paid("invoice.paid", r#"{"status":"paid"}"#));
+    assert!(paid("sweep.sent", r#"{"status":"swept"}"#));
+    assert!(paid("invoice.swept", "{}"));
+    assert!(!paid("sweep.sent", "{}"));
+    assert!(!paid("sweep.sent", r#"{"status":"partial_expired"}"#));
+    assert!(!paid(
+        "invoice.paid",
+        r#"{"status":"paid","partial_settlement":{"amount":"1"}}"#
+    ));
+    assert!(!paid("invoice.swept", r#"{"status":"expired"}"#));
+    assert!(!paid(
+        "invoice.partial_forwarded",
+        r#"{"status":"partial_expired"}"#
+    ));
 }
 
 #[test]

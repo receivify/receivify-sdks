@@ -174,7 +174,7 @@ Deliveries are at-least-once and can arrive out of order. Use `event.dedupe_key`
 
 | Event | `event.data` |
 |---|---|
-| `invoice.confirming`, `invoice.partial`, `invoice.paid`, `invoice.swept`, `invoice.expired`, `invoice.partial_expired`, `invoice.cancelled`, `invoice.failed`, `sweep.sent`, `test` | invoice payload (`event.invoice` returns a typed view) |
+| `invoice.confirming`, `invoice.partial`, `invoice.paid`, `invoice.swept`, `invoice.expired`, `invoice.partial_expired`, `invoice.partial_forwarded`, `invoice.cancelled`, `invoice.failed`, `sweep.sent`, `test` | invoice payload (`event.invoice` returns a typed view) |
 | `forward.detected`, `forward.confirmed`, `forward.deferred`, `forward.sent`, `forward.reversed`, `forward.failed` | forward payload (`event.forward` returns a typed view) |
 
 ---

@@ -120,7 +120,7 @@ if (already_processed($key)) { http_response_code(200); exit('ok'); }
 $data    = Receivify::webhookData($event);    // the invoice / forward payload
 $orderId = $data['reference'] ?? null;
 
-switch (Receivify::classifyEvent(Receivify::eventName($event))) {
+switch (Receivify::classifyEvent(Receivify::eventName($event), $data)) {
     case 'paid':              mark_paid($orderId);       break;
     case 'confirming':        note($orderId, 'seen on-chain, awaiting confirmations'); break;
     case 'underpaid':         note($orderId, 'under-paid');  break;
@@ -335,7 +335,7 @@ Static helpers
   Receivify::webhookData($event)           the `data` payload
   Receivify::webhookSequence($event)       ordering / dedupe
   Receivify::dedupeKey($event)             "<event>:<sequence>"
-  Receivify::classifyEvent($name)          paid|confirming|underpaid|underpaid_expired|
+  Receivify::classifyEvent($name, $data)   paid|confirming|underpaid|underpaid_expired|
                                            expired|cancelled|failed|test|ignore
   Receivify::forwardId($forward)           canonical `id` (not the deprecated `forward_id`)
   Receivify::fromBaseUnits($units, $dec)   exact base units  -> decimal string

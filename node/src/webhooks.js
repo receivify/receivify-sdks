@@ -29,6 +29,8 @@ export const EVENTS = Object.freeze([
   'invoice.swept',
   'invoice.expired',
   'invoice.partial_expired',
+  // A part payment was forwarded; the invoice is NOT paid.
+  'invoice.partial_forwarded',
   'invoice.cancelled',
   'invoice.failed',
   'sweep.sent',
@@ -172,6 +174,25 @@ export function webhookSequence(event) {
 export function isInvoiceEvent(event) {
   const name = typeof event === 'string' ? event : event?.event;
   return typeof name === 'string' && (name.startsWith('invoice.') || name === 'sweep.sent' || name === 'test');
+}
+
+const PAID_EVENTS = new Set(['invoice.paid', 'invoice.swept', 'sweep.sent']);
+
+/**
+ * True only when the order may be released: the event is `invoice.paid` / `invoice.swept` /
+ * `sweep.sent` AND `data.status` is `paid` or `swept`. Without a status, `invoice.paid` and
+ * `invoice.swept` still count (the name implies it), `sweep.sent` does not. A part payment
+ * (`partial_expired` status or a `partial_settlement` field) is never paid.
+ */
+export function isPaidEvent(event) {
+  const name = event?.event;
+  if (typeof name !== 'string' || !PAID_EVENTS.has(name)) return false;
+  const data = webhookData(event);
+  if (data && typeof data === 'object') {
+    if (data.status === 'partial_expired' || data.partial_settlement != null) return false;
+    if (typeof data.status === 'string' && data.status !== '') return data.status === 'paid' || data.status === 'swept';
+  }
+  return name !== 'sweep.sent';
 }
 
 /** True for `forward.confirmed` / `forward.sent` — the events whose `data` is forward-payment-shaped. */

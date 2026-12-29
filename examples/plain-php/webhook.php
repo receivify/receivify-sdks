@@ -39,9 +39,16 @@ $dedupeKey = Receivify::dedupeKey($event);   // e.g. "invoice.paid:42"
 $data    = Receivify::webhookData($event);   // the `data` object — NOT $event['invoice']
 $orderId = isset($data['reference']) ? $data['reference'] : null;
 
-switch (Receivify::classifyEvent(Receivify::eventName($event))) {
+// Pass $data: an event only counts as paid when the invoice in it is paid.
+switch (Receivify::classifyEvent(Receivify::eventName($event), $data)) {
     case 'paid':                  // invoice.paid / invoice.swept / sweep.sent
-        // mark_order_paid($orderId);
+        // The order total can change after the invoice was made, so check it:
+        // $problem = Receivify::paidProblem($data, $orderTotal, $orderCurrency);
+        // if ($problem === '') mark_order_paid($orderId);
+        // else add_order_note($orderId, 'Paid, but ' . $problem . ' — needs a human.');
+        break;
+    case 'partial_forwarded':     // a part payment was forwarded: NOT paid
+        // add_order_note($orderId, 'Part payment forwarded — needs a human.');
         break;
     case 'confirming':            // seen on-chain, not final — do NOT release goods
         // add_order_note($orderId, 'Payment detected, awaiting confirmations.');

@@ -214,7 +214,24 @@ internal static class WebhookTests
             Test.IsTrue(EventNames.IsInvoiceEvent(EventNames.SweepSent), "sweep.sent carries invoice data");
             Test.IsTrue(EventNames.IsInvoiceEvent(EventNames.Test), "so does test");
             Test.IsFalse(EventNames.IsInvoiceEvent(EventNames.ForwardConfirmed), "forward.* does not");
-            Test.AreEqual(16, EventNames.All.Count, "the frozen set has sixteen names");
+            Test.AreEqual(17, EventNames.All.Count, "the frozen set has seventeen names");
+            Test.IsTrue(EventNames.All.Contains(EventNames.InvoicePartialForwarded), "invoice.partial_forwarded is listed");
+        }).ConfigureAwait(false);
+
+        await Test.RunAsync("IsPaid needs a paid event name AND a paid/swept invoice status", () =>
+        {
+            static bool Paid(string name, string data) =>
+                System.Text.Json.JsonSerializer.Deserialize<WebhookEvent>(
+                    "{\"event\":\"" + name + "\",\"sequence\":1,\"data\":" + data + "}")!.IsPaid;
+
+            Test.IsTrue(Paid("invoice.paid", "{\"status\":\"paid\"}"), "invoice.paid + paid");
+            Test.IsTrue(Paid("sweep.sent", "{\"status\":\"swept\"}"), "sweep.sent + swept");
+            Test.IsTrue(Paid("invoice.swept", "{}"), "invoice.swept without a status");
+            Test.IsFalse(Paid("sweep.sent", "{}"), "sweep.sent without a status");
+            Test.IsFalse(Paid("sweep.sent", "{\"status\":\"partial_expired\"}"), "a part payment");
+            Test.IsFalse(Paid("invoice.paid", "{\"status\":\"paid\",\"partial_settlement\":{\"amount\":\"1\"}}"), "partial_settlement");
+            Test.IsFalse(Paid("invoice.swept", "{\"status\":\"expired\"}"), "a non-paid status");
+            Test.IsFalse(Paid("invoice.partial_forwarded", "{\"status\":\"partial_expired\"}"), "invoice.partial_forwarded");
         }).ConfigureAwait(false);
 
         await Test.RunAsync("an unknown future event name does not crash the parser", () =>

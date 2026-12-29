@@ -39,10 +39,23 @@ inline constexpr std::int64_t kDefaultToleranceSeconds = 300;
 /// is why the SDK models `event` as a `std::string` and this list is informational only.
 inline const std::vector<std::string>& event_names() {
   static const std::vector<std::string> kEvents = {
-      "invoice.confirming", "invoice.partial",         "invoice.paid",      "invoice.swept",
-      "invoice.expired",    "invoice.partial_expired", "invoice.cancelled", "invoice.failed",
-      "sweep.sent",         "forward.detected",        "forward.confirmed", "forward.deferred",
-      "forward.sent",       "forward.reversed",        "forward.failed",    "test"};
+      "invoice.confirming",
+      "invoice.partial",
+      "invoice.paid",
+      "invoice.swept",
+      "invoice.expired",
+      "invoice.partial_expired",
+      "invoice.partial_forwarded",  // a part payment was forwarded; the invoice is NOT paid
+      "invoice.cancelled",
+      "invoice.failed",
+      "sweep.sent",
+      "forward.detected",
+      "forward.confirmed",
+      "forward.deferred",
+      "forward.sent",
+      "forward.reversed",
+      "forward.failed",
+      "test"};
   return kEvents;
 }
 
@@ -81,6 +94,18 @@ struct WebhookEvent {
 /// True for `invoice.*`, `sweep.sent` and `test` — the events whose `data` is invoice-shaped.
 inline bool is_invoice_event(const std::string& event) noexcept {
   return event.rfind("invoice.", 0) == 0 || event == "sweep.sent" || event == "test";
+}
+
+/// True only when the order may be released: the event is `invoice.paid` / `invoice.swept` /
+/// `sweep.sent` AND `data.status` is `paid` or `swept`. Without a status, `invoice.paid` and
+/// `invoice.swept` still count (the name implies it), `sweep.sent` does not. A part payment
+/// (`partial_expired` status or a `partial_settlement` field) is never paid.
+inline bool is_paid_event(const WebhookEvent& ev) {
+  if (ev.event != "invoice.paid" && ev.event != "invoice.swept" && ev.event != "sweep.sent") return false;
+  const std::string status = ev.data["status"].as_string_or("");
+  if (status == "partial_expired" || !ev.data["partial_settlement"].is_null()) return false;
+  if (!status.empty()) return status == "paid" || status == "swept";
+  return ev.event != "sweep.sent";
 }
 
 /// True for `forward.confirmed` / `forward.sent` — the events whose `data` is forward-shaped.

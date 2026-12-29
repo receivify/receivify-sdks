@@ -65,6 +65,7 @@ export {
   webhookSequence,
   isInvoiceEvent,
   isForwardEvent,
+  isPaidEvent,
 } from './webhooks.js';
 
 export { formatUnits, parseUnits, compareAmounts, toBigInt } from './units.js';

@@ -192,6 +192,18 @@ class WebhookTest < Minitest::Test
     refute client.verify_webhook(BODY, sign(BODY, SECRET), ["whsec_other"], now: NOW)
   end
 
+  def test_paid_needs_a_paid_name_and_a_paid_status
+    paid = ->(name, data) { Receivify::WebhookEvent.new("event" => name, "sequence" => 1, "data" => data).paid? }
+    assert paid.call("invoice.paid", "status" => "paid")
+    assert paid.call("sweep.sent", "status" => "swept")
+    assert paid.call("invoice.swept", {})
+    refute paid.call("sweep.sent", {})
+    refute paid.call("sweep.sent", "status" => "partial_expired")
+    refute paid.call("invoice.paid", "status" => "paid", "partial_settlement" => { "amount" => "1" })
+    refute paid.call("invoice.swept", "status" => "expired")
+    refute paid.call("invoice.partial_forwarded", "status" => "partial_expired")
+  end
+
   def test_signature_header_constants
     assert_equal "X-Receivify-Signature", Receivify::Webhook::SIGNATURE_HEADER
     assert_equal "HTTP_X_RECEIVIFY_SIGNATURE", Receivify::Webhook::RACK_HEADER

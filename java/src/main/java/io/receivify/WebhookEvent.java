@@ -40,6 +40,32 @@ public final class WebhookEvent extends ReceivifyObject {
         return EventNames.isInvoiceEvent(getEvent());
     }
 
+    /**
+     * True only when the order may be released: the event is {@code invoice.paid} /
+     * {@code invoice.swept} / {@code sweep.sent} AND {@code data.status} is {@code paid} or
+     * {@code swept}. Without a status, {@code invoice.paid} and {@code invoice.swept} still count
+     * (the name implies it), {@code sweep.sent} does not. A part payment ({@code partial_expired}
+     * status or a {@code partial_settlement} field) is never paid.
+     *
+     * @return true when this event means the invoice is paid
+     */
+    public boolean isPaid() {
+        String event = getEvent();
+        if (!EventNames.INVOICE_PAID.equals(event) && !EventNames.INVOICE_SWEPT.equals(event)
+                && !EventNames.SWEEP_SENT.equals(event)) {
+            return false;
+        }
+        Map<String, Object> data = getData();
+        Object status = data.get("status");
+        if ("partial_expired".equals(status) || data.get("partial_settlement") != null) {
+            return false;
+        }
+        if (status instanceof String && !((String) status).isEmpty()) {
+            return "paid".equals(status) || "swept".equals(status);
+        }
+        return !EventNames.SWEEP_SENT.equals(event);
+    }
+
     /** @return true for {@code forward.*} */
     public boolean isForwardEvent() {
         return EventNames.isForwardEvent(getEvent());

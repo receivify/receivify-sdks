@@ -845,6 +845,8 @@ export type EventName = Open<
   | 'invoice.swept'
   | 'invoice.expired'
   | 'invoice.partial_expired'
+  /** A part payment was forwarded; the invoice is NOT paid. */
+  | 'invoice.partial_forwarded'
   | 'invoice.cancelled'
   | 'invoice.failed'
   | 'sweep.sent'
@@ -1010,6 +1012,13 @@ export function webhookSequence(event: unknown): number;
 
 /** True for `invoice.*`, `sweep.sent` and `test` — the invoice-shaped `data`. */
 export function isInvoiceEvent(event: unknown): event is InvoiceWebhookEvent;
+
+/**
+ * True only when the order may be released: `invoice.paid` / `invoice.swept` / `sweep.sent` AND
+ * `data.status` is `paid` or `swept`. Without a status, `invoice.paid` / `invoice.swept` still count,
+ * `sweep.sent` does not. A part payment (`partial_expired` or `partial_settlement`) never counts.
+ */
+export function isPaidEvent(event: unknown): boolean;
 
 /** True for `forward.confirmed` / `forward.sent` — the forward-payment-shaped `data`. */
 export function isForwardEvent(event: unknown): event is ForwardWebhookEvent;

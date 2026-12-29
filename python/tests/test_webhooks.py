@@ -222,6 +222,19 @@ class ParseWebhookTests(unittest.TestCase):
             self.assertTrue(event.is_invoice_event, name)
             self.assertIsNotNone(event.invoice)
 
+    def test_is_paid_needs_a_paid_name_and_a_paid_status(self):
+        def paid(name, data):
+            return WebhookEvent.from_dict({"event": name, "sequence": 1, "data": data}).is_paid
+
+        self.assertTrue(paid("invoice.paid", {"status": "paid"}))
+        self.assertTrue(paid("sweep.sent", {"status": "swept"}))
+        self.assertTrue(paid("invoice.swept", {}))
+        self.assertFalse(paid("sweep.sent", {}))
+        self.assertFalse(paid("sweep.sent", {"status": "partial_expired"}))
+        self.assertFalse(paid("invoice.paid", {"status": "paid", "partial_settlement": {"amount": "1"}}))
+        self.assertFalse(paid("invoice.swept", {"status": "expired"}))
+        self.assertFalse(paid("invoice.partial_forwarded", {"status": "partial_expired"}))
+
     def test_an_unknown_event_name_does_not_raise(self):
         # Receivers MUST ignore names they do not recognise; adding one is additive.
         event = WebhookEvent.from_dict({"event": "invoice.teleported", "sequence": 5, "data": {}})

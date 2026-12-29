@@ -202,6 +202,25 @@ class WebhookEvent:
         return self.event.startswith("invoice.") or self.event in ("sweep.sent", "test")
 
     @property
+    def is_paid(self) -> bool:
+        """True only when the order may be released.
+
+        The event must be ``invoice.paid`` / ``invoice.swept`` / ``sweep.sent`` AND
+        ``data.status`` must be ``paid`` or ``swept``. Without a status, ``invoice.paid``
+        and ``invoice.swept`` still count (the name implies it), ``sweep.sent`` does not.
+        A part payment (``partial_expired`` status or a ``partial_settlement`` field) is
+        never paid.
+        """
+        if self.event not in ("invoice.paid", "invoice.swept", "sweep.sent"):
+            return False
+        status = self.data.get("status")
+        if status == "partial_expired" or self.data.get("partial_settlement") is not None:
+            return False
+        if isinstance(status, str) and status:
+            return status in ("paid", "swept")
+        return self.event != "sweep.sent"
+
+    @property
     def is_forward_event(self) -> bool:
         return self.event.startswith("forward.")
 

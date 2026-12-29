@@ -53,6 +53,8 @@ pub const EVENTS: &[&str] = &[
     "invoice.swept",
     "invoice.expired",
     "invoice.partial_expired",
+    // A part payment was forwarded; the invoice is NOT paid.
+    "invoice.partial_forwarded",
     "invoice.cancelled",
     "invoice.failed",
     "sweep.sent",
@@ -194,6 +196,35 @@ impl WebhookEvent {
     /// True for `forward.*`.
     pub fn is_forward_event(&self) -> bool {
         is_forward_event(&self.event)
+    }
+
+    /// True only when the order may be released: the event is `invoice.paid` / `invoice.swept` /
+    /// `sweep.sent` AND `data.status` is `paid` or `swept`. Without a status, `invoice.paid` and
+    /// `invoice.swept` still count (the name implies it), `sweep.sent` does not. A part payment
+    /// (`partial_expired` status or a `partial_settlement` field) is never paid.
+    pub fn is_paid(&self) -> bool {
+        if !matches!(
+            self.event.as_str(),
+            "invoice.paid" | "invoice.swept" | "sweep.sent"
+        ) {
+            return false;
+        }
+        let status = self
+            .data
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let partial = self
+            .data
+            .get("partial_settlement")
+            .is_some_and(|v| !v.is_null());
+        if status == "partial_expired" || partial {
+            return false;
+        }
+        if !status.is_empty() {
+            return status == "paid" || status == "swept";
+        }
+        self.event != "sweep.sent"
     }
 
     /// Decode `data` into a typed model, e.g. [`InvoiceEventData`](crate::InvoiceEventData).

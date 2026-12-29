@@ -38,22 +38,24 @@ const (
 	EventInvoiceSwept          = "invoice.swept"
 	EventInvoiceExpired        = "invoice.expired"
 	EventInvoicePartialExpired = "invoice.partial_expired"
-	EventInvoiceCancelled      = "invoice.cancelled"
-	EventInvoiceFailed         = "invoice.failed"
-	EventSweepSent             = "sweep.sent"
-	EventForwardDetected       = "forward.detected"
-	EventForwardConfirmed      = "forward.confirmed"
-	EventForwardDeferred       = "forward.deferred"
-	EventForwardSent           = "forward.sent"
-	EventForwardReversed       = "forward.reversed"
-	EventForwardFailed         = "forward.failed"
-	EventTest                  = "test"
+	// EventInvoicePartialForwarded: a part payment was forwarded; the invoice is NOT paid.
+	EventInvoicePartialForwarded = "invoice.partial_forwarded"
+	EventInvoiceCancelled        = "invoice.cancelled"
+	EventInvoiceFailed           = "invoice.failed"
+	EventSweepSent               = "sweep.sent"
+	EventForwardDetected         = "forward.detected"
+	EventForwardConfirmed        = "forward.confirmed"
+	EventForwardDeferred         = "forward.deferred"
+	EventForwardSent             = "forward.sent"
+	EventForwardReversed         = "forward.reversed"
+	EventForwardFailed           = "forward.failed"
+	EventTest                    = "test"
 )
 
 // Events is the frozen event registry.
 var Events = []string{
 	EventInvoiceConfirming, EventInvoicePartial, EventInvoicePaid, EventInvoiceSwept,
-	EventInvoiceExpired, EventInvoicePartialExpired, EventInvoiceCancelled, EventInvoiceFailed,
+	EventInvoiceExpired, EventInvoicePartialExpired, EventInvoicePartialForwarded, EventInvoiceCancelled, EventInvoiceFailed,
 	EventSweepSent, EventForwardDetected, EventForwardConfirmed, EventForwardDeferred,
 	EventForwardSent, EventForwardReversed, EventForwardFailed, EventTest,
 }
@@ -147,6 +149,32 @@ type ForwardEventData struct {
 // IsInvoiceEvent reports whether Data is invoice-shaped (invoice.*, sweep.sent, test).
 func (e *WebhookEvent) IsInvoiceEvent() bool {
 	return strings.HasPrefix(e.Event, "invoice.") || e.Event == EventSweepSent || e.Event == EventTest
+}
+
+// IsPaid reports whether the order may be released: the event is invoice.paid, invoice.swept or
+// sweep.sent AND Data's status is "paid" or "swept". Without a status, invoice.paid and
+// invoice.swept still count (the name implies it), sweep.sent does not. A part payment
+// ("partial_expired" status or a partial_settlement field) is never paid.
+func (e *WebhookEvent) IsPaid() bool {
+	if e.Event != EventInvoicePaid && e.Event != EventInvoiceSwept && e.Event != EventSweepSent {
+		return false
+	}
+	var d struct {
+		Status            string          `json:"status"`
+		PartialSettlement json.RawMessage `json:"partial_settlement"`
+	}
+	if len(e.Data) > 0 {
+		if err := json.Unmarshal(e.Data, &d); err != nil {
+			return false
+		}
+	}
+	if d.Status == "partial_expired" || (len(d.PartialSettlement) > 0 && string(d.PartialSettlement) != "null") {
+		return false
+	}
+	if d.Status != "" {
+		return d.Status == "paid" || d.Status == "swept"
+	}
+	return e.Event != EventSweepSent
 }
 
 // IsForwardEvent reports whether Data is forward-payment-shaped (forward.*).

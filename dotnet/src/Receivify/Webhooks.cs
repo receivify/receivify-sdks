@@ -33,6 +33,9 @@ public static class EventNames
     /// <summary>The window closed on an under-payment.</summary>
     public const string InvoicePartialExpired = "invoice.partial_expired";
 
+    /// <summary>A part payment was forwarded; the invoice is NOT paid. Never release the order on it.</summary>
+    public const string InvoicePartialForwarded = "invoice.partial_forwarded";
+
     /// <summary>Cancelled while still pending and unpaid.</summary>
     public const string InvoiceCancelled = "invoice.cancelled";
 
@@ -72,6 +75,7 @@ public static class EventNames
         InvoiceSwept,
         InvoiceExpired,
         InvoicePartialExpired,
+        InvoicePartialForwarded,
         InvoiceCancelled,
         InvoiceFailed,
         SweepSent,
@@ -145,6 +149,51 @@ public sealed record WebhookEvent
     /// <summary>True for <c>forward.confirmed</c> and <c>forward.sent</c>.</summary>
     [JsonIgnore]
     public bool IsForwardEvent => EventNames.IsForwardEvent(Event);
+
+    /// <summary>
+    /// True only when the order may be released: the event is <c>invoice.paid</c> /
+    /// <c>invoice.swept</c> / <c>sweep.sent</c> AND <c>data.status</c> is <c>paid</c> or <c>swept</c>.
+    /// Without a status, <c>invoice.paid</c> and <c>invoice.swept</c> still count (the name implies
+    /// it), <c>sweep.sent</c> does not. A part payment (<c>partial_expired</c> status or a
+    /// <c>partial_settlement</c> field) is never paid.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsPaid
+    {
+        get
+        {
+            if (Event != EventNames.InvoicePaid && Event != EventNames.InvoiceSwept && Event != EventNames.SweepSent)
+            {
+                return false;
+            }
+
+            string? status = null;
+            if (Data.ValueKind == JsonValueKind.Object)
+            {
+                if (Data.TryGetProperty("status", out JsonElement s) && s.ValueKind == JsonValueKind.String)
+                {
+                    status = s.GetString();
+                }
+
+                if (Data.TryGetProperty("partial_settlement", out JsonElement ps) && ps.ValueKind != JsonValueKind.Null)
+                {
+                    return false;
+                }
+            }
+
+            if (status == "partial_expired")
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(status))
+            {
+                return status == "paid" || status == "swept";
+            }
+
+            return Event != EventNames.SweepSent;
+        }
+    }
 
     /// <summary>The invoice payload, or null when this is not an invoice-shaped event.</summary>
     public InvoiceEventData? AsInvoiceData() =>

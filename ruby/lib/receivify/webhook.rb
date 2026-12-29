@@ -69,6 +69,23 @@ module Receivify
       event.start_with?("forward.")
     end
 
+    PAID_EVENTS = %w[invoice.paid invoice.swept sweep.sent].freeze
+    private_constant :PAID_EVENTS
+
+    # True only when the order may be released: the event is invoice.paid / invoice.swept /
+    # sweep.sent AND data["status"] is "paid" or "swept". Without a status, invoice.paid and
+    # invoice.swept still count (the name implies it), sweep.sent does not. A part payment
+    # ("partial_expired" status or a "partial_settlement" field) is never paid.
+    def paid?
+      return false unless PAID_EVENTS.include?(event)
+
+      status = data["status"]
+      return false if status == "partial_expired" || !data["partial_settlement"].nil?
+      return %w[paid swept].include?(status) if status.is_a?(String) && !status.empty?
+
+      event != "sweep.sent"
+    end
+
     # The invoice payload, or nil when this is not an invoice-family event.
     def invoice
       invoice_event? ? InvoiceEventData.new(data) : nil

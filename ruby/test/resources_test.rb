@@ -151,6 +151,7 @@ class ResourcesTest < Minitest::Test
     assert_includes Receivify::INVOICE_STATUSES, "cancelled"
     assert_includes Receivify::EVENT_NAMES, "invoice.paid"
     assert_includes Receivify::EVENT_NAMES, "forward.sent"
-    assert_equal 16, Receivify::EVENT_NAMES.size
+    assert_equal 17, Receivify::EVENT_NAMES.size
+    assert_includes Receivify::EVENT_NAMES, "invoice.partial_forwarded"
   end
 end

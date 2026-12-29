@@ -11,9 +11,10 @@ module Receivify
 
   FORWARD_STATUSES = %w[active paused disabled expired].freeze
 
+  # invoice.partial_forwarded: a part payment was forwarded; the invoice is NOT paid.
   EVENT_NAMES = %w[
     invoice.confirming invoice.partial invoice.paid invoice.swept invoice.expired
-    invoice.partial_expired invoice.cancelled invoice.failed sweep.sent
+    invoice.partial_expired invoice.partial_forwarded invoice.cancelled invoice.failed sweep.sent
     forward.detected forward.confirmed forward.deferred forward.sent
     forward.reversed forward.failed test
   ].freeze

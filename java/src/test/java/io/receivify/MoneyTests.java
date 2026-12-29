@@ -64,7 +64,8 @@ final class MoneyTests {
         });
 
         test("the event registry includes the forward lifecycle events", () -> {
-            eq(16, EventNames.ALL.size(), "16 events");
+            eq(17, EventNames.ALL.size(), "17 events");
+            ok(EventNames.ALL.contains(EventNames.INVOICE_PARTIAL_FORWARDED), "invoice.partial_forwarded listed");
             ok(EventNames.isForwardEvent(EventNames.FORWARD_DEFERRED), "forward.deferred is a forward event");
             ok(EventNames.isInvoiceEvent(EventNames.SWEEP_SENT) && EventNames.isInvoiceEvent(EventNames.TEST), "invoice-shaped");
         });

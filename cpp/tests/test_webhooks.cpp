@@ -305,6 +305,25 @@ TEST(an_unrecognised_event_name_does_not_throw) {
   CHECK(receivify::is_invoice_event(ev.event));
 }
 
+TEST(is_paid_event_needs_a_paid_name_and_a_paid_status) {
+  const auto paid = [](const std::string& name, const std::string& data) {
+    const std::string body = R"({"event":")" + name + R"(","sequence":1,"created_at":"","data":)" + data + "}";
+    return receivify::is_paid_event(
+        parse_webhook(body, stub_sign(body, "whsec_current", kNow), {"whsec_current"}, kStub, at(kNow)));
+  };
+  CHECK(paid("invoice.paid", R"({"status":"paid"})"));
+  CHECK(paid("sweep.sent", R"({"status":"swept"})"));
+  CHECK(paid("invoice.swept", "{}"));
+  CHECK(!paid("sweep.sent", "{}"));
+  CHECK(!paid("sweep.sent", R"({"status":"partial_expired"})"));
+  CHECK(!paid("invoice.paid", R"({"status":"paid","partial_settlement":{"amount":"1"}})"));
+  CHECK(!paid("invoice.swept", R"({"status":"expired"})"));
+  CHECK(!paid("invoice.partial_forwarded", R"({"status":"partial_expired"})"));
+  bool listed = false;
+  for (const auto& n : receivify::event_names()) listed = listed || n == "invoice.partial_forwarded";
+  CHECK(listed);
+}
+
 /* ------------------------------------------------------------------ *
  * Real crypto — gated on the OpenSSL provider being compiled in
  * ------------------------------------------------------------------ */

@@ -273,7 +273,7 @@ func TestClientWebhookMethodsUseConfiguredSecrets(t *testing.T) {
 }
 
 func TestEventsRegistry(t *testing.T) {
-	if len(Events) != 16 {
+	if len(Events) != 17 {
 		t.Fatalf("events = %d", len(Events))
 	}
 	seen := map[string]bool{}
@@ -283,9 +283,32 @@ func TestEventsRegistry(t *testing.T) {
 		}
 		seen[e] = true
 	}
-	for _, e := range []string{"invoice.paid", "sweep.sent", "forward.detected", "forward.deferred", "forward.reversed", "forward.failed", "test"} {
+	for _, e := range []string{"invoice.paid", "invoice.partial_forwarded", "sweep.sent", "forward.detected", "forward.deferred", "forward.reversed", "forward.failed", "test"} {
 		if !seen[e] {
 			t.Errorf("missing %s", e)
+		}
+	}
+}
+
+func TestIsPaidNeedsAPaidNameAndAPaidStatus(t *testing.T) {
+	cases := []struct {
+		event, data string
+		want        bool
+	}{
+		{"invoice.paid", `{"status":"paid"}`, true},
+		{"sweep.sent", `{"status":"swept"}`, true},
+		{"invoice.swept", `{}`, true},
+		{"sweep.sent", `{}`, false},
+		{"sweep.sent", `{"status":"partial_expired"}`, false},
+		{"invoice.paid", `{"status":"paid","partial_settlement":{"amount":"1"}}`, false},
+		{"invoice.paid", `{"status":"paid","partial_settlement":null}`, true},
+		{"invoice.swept", `{"status":"expired"}`, false},
+		{"invoice.partial_forwarded", `{"status":"partial_expired"}`, false},
+	}
+	for _, c := range cases {
+		e := WebhookEvent{Event: c.event, Data: []byte(c.data)}
+		if got := e.IsPaid(); got != c.want {
+			t.Errorf("%s %s: IsPaid = %v, want %v", c.event, c.data, got, c.want)
 		}
 	}
 }

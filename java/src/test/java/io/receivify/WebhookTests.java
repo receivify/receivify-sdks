@@ -39,6 +39,11 @@ final class WebhookTests {
         return "t=" + t + ",v1=" + hex;
     }
 
+    static boolean paidEvent(String event, String data) throws Exception {
+        String body = "{\"event\":\"" + event + "\",\"sequence\":1,\"data\":" + data + "}";
+        return Webhooks.parse(body, independentSign(body, CURRENT, now()), Collections.singletonList(CURRENT)).isPaid();
+    }
+
     static long now() {
         return Instant.now().getEpochSecond();
     }
@@ -143,6 +148,17 @@ final class WebhookTests {
             eq("100000", d.getAmountReceived(), "money stays a string");
             eq(null, e.getForwardData(), "not a forward event");
             eq("paid", e.getData().get("status"), "raw data map");
+        });
+
+        test("isPaid needs a paid event name AND a paid/swept invoice status", () -> {
+            ok(paidEvent("invoice.paid", "{\"status\":\"paid\"}"), "invoice.paid + paid");
+            ok(paidEvent("sweep.sent", "{\"status\":\"swept\"}"), "sweep.sent + swept");
+            ok(paidEvent("invoice.swept", "{}"), "invoice.swept without status");
+            ok(!paidEvent("sweep.sent", "{}"), "sweep.sent without status");
+            ok(!paidEvent("sweep.sent", "{\"status\":\"partial_expired\"}"), "part payment");
+            ok(!paidEvent("invoice.paid", "{\"status\":\"paid\",\"partial_settlement\":{\"amount\":\"1\"}}"), "partial_settlement");
+            ok(!paidEvent("invoice.swept", "{\"status\":\"expired\"}"), "non-paid status");
+            ok(!paidEvent("invoice.partial_forwarded", "{\"status\":\"partial_expired\"}"), "partial_forwarded");
         });
 
         test("a forward event decodes the CryptAPI-shaped payload with reason and detail", () -> {

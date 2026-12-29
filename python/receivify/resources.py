@@ -67,6 +67,8 @@ EVENT_NAMES = (
     "invoice.swept",
     "invoice.expired",
     "invoice.partial_expired",
+    # A part payment was forwarded; the invoice is NOT paid.
+    "invoice.partial_forwarded",
     "invoice.cancelled",
     "invoice.failed",
     "sweep.sent",

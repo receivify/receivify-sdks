@@ -18,6 +18,8 @@ public final class EventNames {
     public static final String INVOICE_SWEPT = "invoice.swept";
     public static final String INVOICE_EXPIRED = "invoice.expired";
     public static final String INVOICE_PARTIAL_EXPIRED = "invoice.partial_expired";
+    /** A part payment was forwarded; the invoice is NOT paid. Never release the order on it. */
+    public static final String INVOICE_PARTIAL_FORWARDED = "invoice.partial_forwarded";
     public static final String INVOICE_CANCELLED = "invoice.cancelled";
     public static final String INVOICE_FAILED = "invoice.failed";
     /** Funds physically left a deposit address. Carries the INVOICE payload. */
@@ -40,7 +42,7 @@ public final class EventNames {
     /** Every event name, in spec order. */
     public static final List<String> ALL = Collections.unmodifiableList(Arrays.asList(
             INVOICE_CONFIRMING, INVOICE_PARTIAL, INVOICE_PAID, INVOICE_SWEPT, INVOICE_EXPIRED,
-            INVOICE_PARTIAL_EXPIRED, INVOICE_CANCELLED, INVOICE_FAILED, SWEEP_SENT,
+            INVOICE_PARTIAL_EXPIRED, INVOICE_PARTIAL_FORWARDED, INVOICE_CANCELLED, INVOICE_FAILED, SWEEP_SENT,
             FORWARD_DETECTED, FORWARD_CONFIRMED, FORWARD_DEFERRED, FORWARD_SENT, FORWARD_REVERSED,
             FORWARD_FAILED, TEST));
 
