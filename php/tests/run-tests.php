@@ -562,8 +562,8 @@ is_same('this shop\'s reference maps back to its order', '11', Receivify::parseO
 is_same('an increment id with leading zeros survives', '000000011', Receivify::parseOrderReference('m2-' . $tok . '-000000011', 'm2', $tok));
 ok('another shop\'s token is not ours', Receivify::parseOrderReference('wc-0123456789-11', 'wc', $tok) === null);
 ok('another platform\'s reference is not ours', Receivify::parseOrderReference('ps-' . $tok . '-11', 'wc', $tok) === null);
-is_same('a legacy bare reference still finds its order', '11', Receivify::parseOrderReference('11', 'wc', $tok));
-ok('legacy can be refused', Receivify::parseOrderReference('11', 'wc', $tok, false) === null);
+is_same('a legacy bare reference still finds its order', '11', Receivify::parseOrderReference('11', 'wc', $tok, true));
+ok('a bare reference is refused by default', Receivify::parseOrderReference('11', 'wc', $tok) === null);
 ok('an empty reference is nobody\'s', Receivify::parseOrderReference('', 'wc', $tok) === null);
 ok('a null reference is nobody\'s', Receivify::parseOrderReference(null, 'wc', $tok) === null);
 
